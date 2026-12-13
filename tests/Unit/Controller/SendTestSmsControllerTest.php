@@ -44,6 +44,7 @@ final class SendTestSmsControllerTest extends TestCase
     private StubProvider $provider;
 
     /** @var ArrayObject<int, array{object|null, string|null}> */
+    /** @var ArrayObject<int, array{object|null, string|null}> */
     private ArrayObject $checks;
 
     /**
@@ -65,7 +66,9 @@ final class SendTestSmsControllerTest extends TestCase
             $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('admin', null, ['ROLE_ADMIN']), 'main', ['ROLE_ADMIN']));
         }
 
-        $this->checks = new ArrayObject();
+        /** @var ArrayObject<int, array{object|null, string|null}> $checks */
+        $checks       = new ArrayObject();
+        $this->checks = $checks;
         $access       = new class($allowed, $this->checks) implements InstanceSettingsAccessCheckerInterface {
             /**
              * @param ArrayObject<int, array{object|null, string|null}> $checks
