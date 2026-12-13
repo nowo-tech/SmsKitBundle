@@ -6,12 +6,14 @@ All notable changes to this project are documented here. The format follows
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[2.0.2] - 2026-12-13](#202---2026-12-13)
+  - [Changed](#changed)
 - [[2.0.1] - 2026-11-21](#201---2026-11-21)
   - [Fixed](#fixed)
-  - [Changed](#changed)
+  - [Changed](#changed-1)
 - [[2.0.0] - 2026-11-21](#200---2026-11-21)
   - [Removed](#removed)
-  - [Changed](#changed-1)
+  - [Changed](#changed-2)
   - [Security](#security)
   - [Demo](#demo)
 - [[1.5.2] - 2026-11-14](#152---2026-11-14)
@@ -24,26 +26,28 @@ All notable changes to this project are documented here. The format follows
   - [Target 1.5.0](#target-150)
 - [[1.4.0] - 2026-11-10](#140---2026-11-10)
   - [Added](#added-2)
-  - [Changed](#changed-3)
+  - [Changed](#changed-4)
   - [Documentation](#documentation-1)
 - [[1.3.0] - 2026-11-02](#130---2026-11-02)
   - [Added](#added-3)
-  - [Changed](#changed-4)
+  - [Changed](#changed-5)
 - [[1.2.0] - 2026-11-02](#120---2026-11-02)
   - [Added](#added-4)
-  - [Changed](#changed-5)
+  - [Changed](#changed-6)
   - [Documentation](#documentation-2)
 - [[1.1.0] - 2026-11-01](#110---2026-11-01)
   - [Added](#added-5)
-  - [Changed](#changed-6)
+  - [Changed](#changed-7)
   - [Fixed](#fixed-2)
   - [Documentation](#documentation-3)
 - [[1.0.0] - 2026-10-31](#100---2026-10-31)
   - [Added](#added-6)
-  - [Changed](#changed-7)
+  - [Changed](#changed-8)
   - [Security](#security-1)
 
 ## [Unreleased]
+
+## [2.0.2] - 2026-12-13
 
 ### Changed
 
