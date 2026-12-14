@@ -32,6 +32,7 @@ final class DeliveryTest extends TestCase
     private RecordingLogger $logger;
 
     /** @var ArrayObject<int, SmsMessage> */
+    /** @var ArrayObject<int, SmsMessage> */
     private ArrayObject $sent;
 
     private SmsSenderInterface $stub;
@@ -39,8 +40,10 @@ final class DeliveryTest extends TestCase
     private function safe(bool $configured = true, ?Throwable $failure = null): SafeSender
     {
         $this->logger = new RecordingLogger();
-        $this->sent   = new ArrayObject();
-        $sender       = new class($configured, $failure, $this->sent) implements SmsSenderInterface {
+        /** @var ArrayObject<int, SmsMessage> $sent */
+        $sent       = new ArrayObject();
+        $this->sent = $sent;
+        $sender     = new class($configured, $failure, $this->sent) implements SmsSenderInterface {
             /**
              * @param ArrayObject<int, SmsMessage> $sent
              */
