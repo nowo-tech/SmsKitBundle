@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nowo\SmsKitBundle\Tests\Support;
 
+use libphonenumber\PhoneNumber;
 use libphonenumber\PhoneNumberFormat;
 use libphonenumber\PhoneNumberUtil;
 use RuntimeException;
@@ -24,7 +25,7 @@ final class PhoneNumbers
     {
         $util   = self::util();
         $number = $util->getExampleNumberForType($region, constant('libphonenumber\\PhoneNumberType::' . strtoupper($type)));
-        if ($number === null) {
+        if (!$number instanceof PhoneNumber) {
             throw new RuntimeException(sprintf('No %s example number for %s.', $type, $region));
         }
 
@@ -39,7 +40,7 @@ final class PhoneNumbers
         $util = self::util();
         foreach ($util->getSupportedRegions() as $region) {
             $number = $util->getExampleNumberForType($region, constant('libphonenumber\\PhoneNumberType::' . strtoupper($type)));
-            if ($number !== null) {
+            if ($number instanceof PhoneNumber) {
                 return $util->format($number, PhoneNumberFormat::E164);
             }
         }
