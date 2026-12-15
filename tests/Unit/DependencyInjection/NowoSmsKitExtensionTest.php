@@ -6,11 +6,13 @@ namespace Nowo\SmsKitBundle\Tests\Unit\DependencyInjection;
 
 use LogicException;
 use Nowo\AuthKitBundle\PasswordReset\PasswordResetNotifierInterface;
+use Nowo\AuthKitBundle\PhoneVerification\PhoneNumberCanonicalizerInterface;
 use Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationNotifierInterface;
 use Nowo\InstanceSettingsBundle\DependencyInjection\NowoInstanceSettingsExtension;
 use Nowo\InstanceSettingsBundle\Event\SettingsChangedEvent;
 use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
 use Nowo\InstanceSettingsBundle\Settings\InstanceSettingsInterface;
+use Nowo\SmsKitBundle\AuthKit\LibPhoneNumberCanonicalizer;
 use Nowo\SmsKitBundle\AuthKit\PhoneNumberResolverInterface;
 use Nowo\SmsKitBundle\AuthKit\PropertyPhoneNumberResolver;
 use Nowo\SmsKitBundle\AuthKit\SmsPasswordResetNotifier;
@@ -275,6 +277,7 @@ final class NowoSmsKitExtensionTest extends TestCase
         ]]]);
 
         self::assertSame(SmsPhoneVerificationNotifier::class, (string) $container->getAlias(PhoneVerificationNotifierInterface::class));
+        self::assertSame(LibPhoneNumberCanonicalizer::class, (string) $container->getAlias(PhoneNumberCanonicalizerInterface::class));
         $notifier = $container->getDefinition(SmsPhoneVerificationNotifier::class);
         self::assertSame(DeferredSmsDelivery::class, (string) $notifier->getArgument(0));
         self::assertSame(SmsConfigStatusInterface::class, (string) $notifier->getArgument(1));

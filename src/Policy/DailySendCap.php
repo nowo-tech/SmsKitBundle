@@ -61,9 +61,17 @@ final readonly class DailySendCap
      *
      * @throws PhoneNumberRefusedException when the cap is reached (reason `daily_cap`)
      */
+    /**
+     * The cap in force (the host settings, else the configuration); 0 = no cap.
+     */
+    public function cap(): int
+    {
+        return max(0, $this->settings?->settings()->dailyCap ?? $this->cap);
+    }
+
     public function consume(): void
     {
-        $cap = max(0, $this->settings?->settings()->dailyCap ?? $this->cap);
+        $cap = $this->cap();
         if ($cap === 0) {
             return;
         }

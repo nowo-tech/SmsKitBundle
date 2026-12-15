@@ -34,7 +34,8 @@ use function time;
  * `nowo_sms_kit.auth_kit.phone_verification.enabled`.
  *
  * Before the code leaves the request, the number goes through the {@see PhoneNumberPolicy} (valid number, refused
- * types, allowed countries) and the {@see DailySendCap}; a refusal becomes AuthKit's
+ * types, allowed countries; the code goes to its canonical E.164 form) and the {@see DailySendCap}; with neither an
+ * allowed-country list nor a cap in force, every send logs a warning; a refusal becomes AuthKit's
  * `PhoneVerificationDeliveryException` (AuthKit shows a generic error). The text comes from the `NowoSmsKitBundle`
  * translation domain in the recipient's locale and ends with the WebOTP / SMS Retriever origin-bound line
  * `@<host> #<code>` when AuthKit gives the host, so browsers can offer the code (autocomplete="one-time-code").
@@ -95,10 +96,10 @@ final readonly class SmsPhoneVerificationNotifier implements PhoneVerificationNo
      */
     public function send(PhoneVerificationMessage $message): void
     {
-        $to      = $message->number();
-        $context = ['to' => E164::mask($to), 'purpose' => $message->purpose->value];
+        $context = ['to' => E164::mask($message->number()), 'purpose' => $message->purpose->value];
         try {
-            $this->policy->assertAllowed($to);
+            // Sent to (and counted as) the canonical number: trunk-prefix spellings are one number.
+            $to = $this->policy->assertAllowed($message->number());
             $this->cap->consume();
         } catch (PhoneNumberRefusedException $e) {
             $this->logger->notice('Phone verification SMS refused by the number policy.', $context + ['reason' => $e->reason]);
@@ -106,6 +107,10 @@ final readonly class SmsPhoneVerificationNotifier implements PhoneVerificationNo
             throw new PhoneVerificationDeliveryException('The number policy refused the phone verification SMS (' . $e->reason . ').', 0, $e);
         }
 
+        if ($this->policy->allowedCountries() === [] && $this->cap->cap() === 0) {
+            // Audit ZKN-L-5: open anti-pumping guard (kept for compatibility), said loudly on every send.
+            $this->logger->warning('Phone verification SMS sent without an anti-pumping limit: set nowo_sms_kit.auth_kit.phone_verification.allowed_countries or daily_cap (or a settings_provider).', $context);
+        }
         $this->delivery->deliver(new SmsMessage($to, $this->body($message)));
         $this->logger->info('Phone verification SMS handed to the delivery.', $context);
     }

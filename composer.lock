@@ -6813,12 +6813,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/nowo-tech/AuthKitBundle.git",
-                "reference": "6e068cc93a4a77f9897c2da0546766f277961446"
+                "reference": "59cc4784500b320968a3ff877940541ced63997f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nowo-tech/AuthKitBundle/zipball/6e068cc93a4a77f9897c2da0546766f277961446",
-                "reference": "6e068cc93a4a77f9897c2da0546766f277961446",
+                "url": "https://api.github.com/repos/nowo-tech/AuthKitBundle/zipball/59cc4784500b320968a3ff877940541ced63997f",
+                "reference": "59cc4784500b320968a3ff877940541ced63997f",
                 "shasum": ""
             },
             "require": {
@@ -6886,6 +6886,7 @@
                 "symfony/css-selector": "^7.4 || ^8.0",
                 "symfony/lock": "^7.4 || ^8.0",
                 "symfony/mailer": "^7.4 || ^8.0",
+                "symfony/rate-limiter": "^7.4 || ^8.0",
                 "vincentlanglet/twig-cs-fixer": "^4.0"
             },
             "suggest": {
@@ -6897,11 +6898,13 @@
                 "nowo-tech/password-strength-bundle": "Strength policies, live feedback, and validator for registration and password reset fields (^2.0)",
                 "nowo-tech/password-toggle-bundle": "Password fields with visibility toggle (^2.0.3; registers the nowo_password_toggle asset package)",
                 "nowo-tech/slide-to-confirm-bundle": "Slide-to-confirm on registration consent and QR login approve (^1.0)",
+                "nowo-tech/sms-kit-bundle": "Sends the phone verification and QR sign-in SMS step-up codes (profiles.<name>.phone_verification; ^2.1)",
                 "nowo-tech/user-kit-bundle": "GDPR erasure and export: registers the AuthKit personal-data erasers and export sections (^1.13)",
                 "onelogin/php-saml": "SAML 2.0 Service Provider sign-in (profiles.<name>.saml.mode: enabled; ^4.6)",
                 "symfony/http-client": "Required with symfony/ux-icons to fetch toggle icons on demand",
-                "symfony/lock": "Serializes AuthKitAttemptLimiter read-modify-write so concurrent requests cannot exceed rate limits; required with MFA (^7.4 || ^8.0; use a shared store on multi-host setups)",
+                "symfony/lock": "Serializes AuthKitAttemptLimiter read-modify-write so concurrent requests cannot exceed rate limits; required with MFA, passkeys, SAML and phone verification (^7.4 || ^8.0; use a shared store on multi-host setups)",
                 "symfony/mailer": "Sends the invitation e-mails (invitations.mode: enabled; ^7.4 || ^8.0). Without it the inviter can be shown the link once (invitations.show_link_when_undelivered)",
+                "symfony/rate-limiter": "Named Symfony rate limiters consumed on every phone verification send (phone_verification.limiters; ^7.4 || ^8.0)",
                 "symfony/ux-icons": "Required for password visibility toggle icons (^2.0 || ^3.0)"
             },
             "type": "symfony-bundle",
@@ -6947,8 +6950,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-15T12:05:49+00:00",
-            "published-time": "2026-12-15T12:15:24+00:00"
+            "time": "2026-12-15T13:43:32+00:00",
+            "published-time": "2026-12-15T13:48:41+00:00"
         },
         {
             "name": "nowo-tech/doctrine-encrypt-bundle",

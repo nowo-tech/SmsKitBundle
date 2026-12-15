@@ -63,6 +63,11 @@ All notable changes to this project are documented here. The format follows
   (`reached`).
 - `Policy\PhoneNumberPolicySettingsProviderInterface` (`settings_provider`): allowed countries and daily cap read per
   send from the host (e.g. an instance setting).
+- **Canonical numbers**: codes are sent to and counted as the canonical E.164 number (libphonenumber), and
+  `AuthKit\LibPhoneNumberCanonicalizer` becomes AuthKit's `PhoneNumberCanonicalizerInterface`, so trunk-prefix
+  spellings (`+4407911123456`) share AuthKit's per-number limit.
+- A `warning` on every code sent while neither `allowed_countries` nor `daily_cap` is in force (the anti-pumping
+  guard is open by default, kept for compatibility).
 - Masked numbers in every log record; the code and the message body are never logged.
 - `giggsey/libphonenumber-for-php-lite` is suggested (required by the feature); `psr/cache`, `psr/clock` and
   `psr/event-dispatcher` are required (interfaces only).

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nowo\SmsKitBundle\Tests\Unit\Policy;
 
+use Nowo\SmsKitBundle\AuthKit\LibPhoneNumberCanonicalizer;
 use Nowo\SmsKitBundle\Exception\PhoneNumberRefusedException;
 use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
 use Nowo\SmsKitBundle\Policy\PhoneNumberPolicySettings;
@@ -115,6 +116,20 @@ final class PhoneNumberPolicyTest extends TestCase
         $settings->countries = ['ES'];
         $this->expectException(PhoneNumberRefusedException::class);
         $policy->assertAllowed(PhoneNumbers::example('FR', 'mobile'));
+    }
+
+    public function testCanonicalNumbers(): void
+    {
+        // Audit ZKN-L-6: trunk-prefix spellings parse to the canonical E.164 number.
+        $policy    = new PhoneNumberPolicy(PhoneNumbers::util(), allowedCountries: ['gb']);
+        $canonical = PhoneNumbers::example('GB', 'mobile');
+        $variant   = '+440' . substr($canonical, 3);
+        self::assertSame($canonical, $policy->canonical($variant));
+        self::assertSame($canonical, $policy->assertAllowed($variant));
+        self::assertSame($canonical, (new LibPhoneNumberCanonicalizer($policy))->canonical(' ' . $variant));
+        self::assertNull($policy->canonical('07400 123456'));
+        self::assertNull($policy->canonical('+999999999999'));
+        self::assertSame(['GB'], $policy->allowedCountries());
     }
 
     public function testCountryCodeValidation(): void

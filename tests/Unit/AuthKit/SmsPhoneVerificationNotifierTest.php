@@ -29,7 +29,12 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Translation\Loader\ArrayLoader;
 use Symfony\Component\Translation\Translator;
 
+use function array_filter;
+use function array_map;
+use function array_unique;
+use function array_values;
 use function json_encode;
+use function str_contains;
 use function substr;
 
 final class SmsPhoneVerificationNotifierTest extends TestCase
@@ -163,6 +168,28 @@ final class SmsPhoneVerificationNotifierTest extends TestCase
         self::assertSame([], $this->provider->sent);
         self::assertSame('type', $this->logger->records[0]['context']['reason']);
         self::assertStringNotContainsString(self::CODE, (string) json_encode($this->logger->records));
+    }
+
+    public function testATrunkPrefixSpellingIsSentToTheCanonicalNumber(): void
+    {
+        // Audit ZKN-L-6: "+44 0 7…" reaches the same handset as "+44 7…": sent to (and counted as) the canonical form.
+        $canonical = PhoneNumbers::example('GB', 'mobile');
+        $notifier  = $this->notifier();
+        $notifier->send($this->message(number: '+440' . substr($canonical, 3)));
+
+        self::assertSame($canonical, $this->provider->sent[0]->to);
+    }
+
+    public function testAnOpenGuardIsLoggedLoudly(): void
+    {
+        // Audit ZKN-L-5: no allowed-country list and no cap: every send warns (kept for compatibility).
+        $this->notifier()->send($this->message());
+        self::assertSame(['warning'], array_values(array_unique(array_map(static fn (array $r): string => $r['level'], array_filter($this->logger->records, static fn (array $r): bool => str_contains($r['message'], 'anti-pumping'))))));
+
+        foreach ([$this->notifier(cap: 100), $this->notifier(policy: new PhoneNumberPolicy(PhoneNumbers::util(), allowedCountries: ['ES']))] as $guarded) {
+            $guarded->send($this->message());
+            self::assertSame([], array_filter($this->logger->records, static fn (array $r): bool => str_contains($r['message'], 'anti-pumping')));
+        }
     }
 
     public function testTheDailyCapRefusesFurtherCodes(): void

@@ -47,7 +47,9 @@ nowo_sms_kit:
             daily_cap: 1000           # recommended: a cost guard against SMS pumping
 ```
 
-Install `symfony/lock` (a `lock.factory` service) so the daily cap is exact under concurrency. See
+Set `allowed_countries` or `daily_cap` (or both): while neither is in force, every code sent logs a `warning`
+(the guard against SMS pumping is open by default). Install `symfony/lock` (a `lock.factory` service) so the daily cap
+is exact under concurrency. See
 [USAGE.md](USAGE.md#authkit-phone-verification-notifier).
 
 ## To 2.0.2
