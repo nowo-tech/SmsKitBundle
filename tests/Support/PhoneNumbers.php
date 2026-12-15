@@ -22,7 +22,7 @@ final class PhoneNumbers
      */
     public static function example(string $region, string $type): string
     {
-        $util   = PhoneNumberUtil::getInstance();
+        $util   = self::util();
         $number = $util->getExampleNumberForType($region, constant('libphonenumber\\PhoneNumberType::' . strtoupper($type)));
         if ($number === null) {
             throw new RuntimeException(sprintf('No %s example number for %s.', $type, $region));
@@ -36,7 +36,7 @@ final class PhoneNumbers
      */
     public static function anyExample(string $type): string
     {
-        $util = PhoneNumberUtil::getInstance();
+        $util = self::util();
         foreach ($util->getSupportedRegions() as $region) {
             $number = $util->getExampleNumberForType($region, constant('libphonenumber\\PhoneNumberType::' . strtoupper($type)));
             if ($number !== null) {
@@ -45,5 +45,14 @@ final class PhoneNumbers
         }
 
         throw new RuntimeException(sprintf('No %s example number.', $type)); // @codeCoverageIgnore
+    }
+
+    /**
+     * The libphonenumber utility of the tests (the bundle injects a container service instead).
+     */
+    public static function util(): PhoneNumberUtil
+    {
+        // @phpstan-ignore frankenphp.worker.noSingletonGetInstance (test helper, never runs in a worker)
+        return PhoneNumberUtil::getInstance();
     }
 }

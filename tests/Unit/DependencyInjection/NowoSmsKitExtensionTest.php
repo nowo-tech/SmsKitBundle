@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace Nowo\SmsKitBundle\Tests\Unit\DependencyInjection;
 
-use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
-use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
-use Nowo\SmsKitBundle\Policy\DailySendCap;
-use Nowo\SmsKitBundle\AuthKit\SmsPhoneVerificationNotifier;
-use Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationNotifierInterface;
 use LogicException;
 use Nowo\AuthKitBundle\PasswordReset\PasswordResetNotifierInterface;
+use Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationNotifierInterface;
 use Nowo\InstanceSettingsBundle\DependencyInjection\NowoInstanceSettingsExtension;
 use Nowo\InstanceSettingsBundle\Event\SettingsChangedEvent;
 use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
@@ -18,6 +14,7 @@ use Nowo\InstanceSettingsBundle\Settings\InstanceSettingsInterface;
 use Nowo\SmsKitBundle\AuthKit\PhoneNumberResolverInterface;
 use Nowo\SmsKitBundle\AuthKit\PropertyPhoneNumberResolver;
 use Nowo\SmsKitBundle\AuthKit\SmsPasswordResetNotifier;
+use Nowo\SmsKitBundle\AuthKit\SmsPhoneVerificationNotifier;
 use Nowo\SmsKitBundle\Command\SendSmsCommand;
 use Nowo\SmsKitBundle\Controller\SendTestSmsController;
 use Nowo\SmsKitBundle\Delivery\DeferredSmsDelivery;
@@ -28,7 +25,9 @@ use Nowo\SmsKitBundle\Delivery\SyncSmsDelivery;
 use Nowo\SmsKitBundle\DependencyInjection\NowoSmsKitExtension;
 use Nowo\SmsKitBundle\Http\HttpPolicy;
 use Nowo\SmsKitBundle\NowoSmsKitBundle;
+use Nowo\SmsKitBundle\Policy\DailySendCap;
 use Nowo\SmsKitBundle\Policy\DestinationPolicy;
+use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
 use Nowo\SmsKitBundle\Provider\LogSmsProvider;
 use Nowo\SmsKitBundle\Provider\NullSmsProvider;
 use Nowo\SmsKitBundle\Provider\SmsBridgeProvider;
@@ -45,6 +44,7 @@ use Nowo\SmsKitBundle\Settings\SmsConfigStatusInterface;
 use Nowo\SmsKitBundle\Settings\SmsFallbacks;
 use Nowo\SmsKitBundle\Settings\SmsSettingsSection;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
@@ -281,9 +281,11 @@ final class NowoSmsKitExtensionTest extends TestCase
         self::assertFalse($notifier->getArgument(6));
 
         $policy = $container->getDefinition(PhoneNumberPolicy::class)->getArguments();
-        self::assertSame(['premium_rate', 'toll_free'], $policy[0]);
-        self::assertSame(['ES', 'PT'], $policy[1]);
-        self::assertSame('app.sms_policy_settings', (string) $policy[2]);
+        self::assertSame(PhoneNumberPolicy::UTIL_CLASS, (string) $policy[0]);
+        self::assertSame(['getInstance'], [$container->getDefinition(PhoneNumberPolicy::UTIL_CLASS)->getFactory()[1] ?? null]);
+        self::assertSame(['premium_rate', 'toll_free'], $policy[1]);
+        self::assertSame(['ES', 'PT'], $policy[2]);
+        self::assertSame('app.sms_policy_settings', (string) $policy[3]);
 
         $cap = $container->getDefinition(DailySendCap::class)->getArguments();
         self::assertSame('cache.app', (string) $cap[0]);
@@ -303,7 +305,7 @@ final class NowoSmsKitExtensionTest extends TestCase
 
         $sync = self::load(['auth_kit' => ['phone_verification' => ['enabled' => true, 'delivery' => 'sync']]]);
         self::assertSame(SyncSmsDelivery::class, (string) $sync->getDefinition(SmsPhoneVerificationNotifier::class)->getArgument(0));
-        self::assertNull($sync->getDefinition(PhoneNumberPolicy::class)->getArgument(2));
+        self::assertNull($sync->getDefinition(PhoneNumberPolicy::class)->getArgument(3));
     }
 
     public function testPhoneVerificationNeedsAuthKitTwoTwelve(): void

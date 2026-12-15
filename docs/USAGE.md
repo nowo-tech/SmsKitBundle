@@ -15,6 +15,7 @@
 - [Command line](#command-line)
 - [AuthKit password-reset adapter](#authkit-password-reset-adapter)
   - [Messenger delivery](#messenger-delivery)
+- [AuthKit phone verification notifier](#authkit-phone-verification-notifier)
 - [Long-running processes](#long-running-processes)
 - [Logging](#logging)
 - [Forms and templates](#forms-and-templates)
@@ -234,6 +235,66 @@ nowo_sms_kit:
 
 The retry policy, the failure transport and the idempotency rules are explained in
 [CONFIGURATION.md](CONFIGURATION.md#messenger-delivery).
+
+## AuthKit phone verification notifier
+
+2.1.0, with `nowo-tech/auth-kit-bundle` 2.12 or later (`profiles.<name>.phone_verification` and
+`qr_login.approve_requires: sms_code`):
+
+```bash
+composer require giggsey/libphonenumber-for-php-lite
+```
+
+```yaml
+nowo_sms_kit:
+    auth_kit:
+        phone_verification:
+            enabled: true
+            allowed_countries: [ES, PT]   # empty = every country
+            daily_cap: 2000               # codes per UTC day for the instance (0 = no cap)
+            daily_cap_alert_percent: 80
+```
+
+`SmsPhoneVerificationNotifier` becomes AuthKit's `PhoneVerificationNotifierInterface`. AuthKit always gives it the
+number stored on the account (never request input) and the code; the notifier:
+
+1. reports itself unavailable while no SMS provider (other than `null`) is configured with its required settings —
+   AuthKit then hides the verification page (404) and refuses QR approvals that need an SMS code;
+2. checks the number with `Policy\PhoneNumberPolicy`: valid for its numbering plan (short codes and unassigned ranges
+   refused), not of a refused type (premium rate, shared cost, UAN and voicemail by default), inside
+   `allowed_countries`;
+3. counts the send against `Policy\DailySendCap` (exact under concurrency with `symfony/lock`);
+4. builds `auth_kit.phone_verification.sms_body` (or `step_up_sms_body` for a QR sign-in step-up) in the recipient
+   locale, adds the WebOTP / SMS Retriever line `@<host> #<code>` and hands it to the delivery.
+
+A refusal (policy or cap) is thrown as AuthKit's `PhoneVerificationDeliveryException`: AuthKit shows a generic error
+and drops the code. Logs carry the masked number (`+34*******12`) and the purpose only, never the code nor the body.
+
+To change the countries or the cap at runtime (an instance setting), implement the port and name it:
+
+```php
+use Nowo\SmsKitBundle\Policy\PhoneNumberPolicySettings;
+use Nowo\SmsKitBundle\Policy\PhoneNumberPolicySettingsProviderInterface;
+
+final class SmsPolicySettings implements PhoneNumberPolicySettingsProviderInterface
+{
+    public function settings(): PhoneNumberPolicySettings
+    {
+        return new PhoneNumberPolicySettings(allowedCountries: ['ES'], dailyCap: 500); // null fields keep the configuration
+    }
+}
+```
+
+```yaml
+nowo_sms_kit:
+    auth_kit:
+        phone_verification:
+            settings_provider: App\Sms\SmsPolicySettings
+```
+
+Listen to `Nowo\SmsKitBundle\Event\DailySendCapEvent` to raise an operations alert: `kind` is `threshold` (the sends
+of the day reached `daily_cap_alert_percent`) or `reached` (further codes are refused until the next UTC day); the event
+holds counts only.
 
 ## Long-running processes
 

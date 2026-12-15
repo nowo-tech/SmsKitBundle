@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Nowo\SmsKitBundle\Tests\Unit\Policy;
 
-use LogicException;
 use Nowo\SmsKitBundle\Exception\PhoneNumberRefusedException;
 use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
 use Nowo\SmsKitBundle\Policy\PhoneNumberPolicySettings;
@@ -20,7 +19,7 @@ final class PhoneNumberPolicyTest extends TestCase
     public function testAMobileNumberIsAllowed(): void
     {
         $this->expectNotToPerformAssertions();
-        (new PhoneNumberPolicy())->assertAllowed(PhoneNumbers::example('ES', 'mobile'));
+        (new PhoneNumberPolicy(PhoneNumbers::util()))->assertAllowed(PhoneNumbers::example('ES', 'mobile'));
     }
 
     /**
@@ -40,7 +39,7 @@ final class PhoneNumberPolicyTest extends TestCase
         $number = PhoneNumbers::anyExample($type);
 
         try {
-            (new PhoneNumberPolicy())->assertAllowed($number);
+            (new PhoneNumberPolicy(PhoneNumbers::util()))->assertAllowed($number);
             self::fail('The number should be refused.');
         } catch (PhoneNumberRefusedException $e) {
             self::assertSame(PhoneNumberRefusedException::REASON_TYPE, $e->reason);
@@ -51,8 +50,8 @@ final class PhoneNumberPolicyTest extends TestCase
 
     public function testAConfiguredTypeIsRefusedAndAnUnknownNameIgnored(): void
     {
-        $policy = new PhoneNumberPolicy(['toll_free', 'not_a_type']);
-        (new PhoneNumberPolicy([]))->assertAllowed(PhoneNumbers::example('ES', 'toll_free'));
+        $policy = new PhoneNumberPolicy(PhoneNumbers::util(), ['toll_free', 'not_a_type']);
+        (new PhoneNumberPolicy(PhoneNumbers::util(), []))->assertAllowed(PhoneNumbers::example('ES', 'toll_free'));
 
         $this->expectException(PhoneNumberRefusedException::class);
         $policy->assertAllowed(PhoneNumbers::example('ES', 'toll_free'));
@@ -72,7 +71,7 @@ final class PhoneNumberPolicyTest extends TestCase
     public function testInvalidNumbersAreAlwaysRefused(string $number): void
     {
         try {
-            (new PhoneNumberPolicy([]))->assertAllowed($number);
+            (new PhoneNumberPolicy(PhoneNumbers::util(), []))->assertAllowed($number);
             self::fail('The number should be refused.');
         } catch (PhoneNumberRefusedException $e) {
             self::assertSame(PhoneNumberRefusedException::REASON_INVALID, $e->reason);
@@ -81,7 +80,7 @@ final class PhoneNumberPolicyTest extends TestCase
 
     public function testAllowedCountries(): void
     {
-        $policy = new PhoneNumberPolicy(allowedCountries: ['es', 'PT']);
+        $policy = new PhoneNumberPolicy(PhoneNumbers::util(), allowedCountries: ['es', 'PT']);
         $policy->assertAllowed(PhoneNumbers::example('ES', 'mobile'));
         $policy->assertAllowed(PhoneNumbers::example('PT', 'mobile'));
 
@@ -104,7 +103,7 @@ final class PhoneNumberPolicyTest extends TestCase
                 return new PhoneNumberPolicySettings($this->countries);
             }
         };
-        $policy = new PhoneNumberPolicy(allowedCountries: ['ES'], settings: $settings);
+        $policy = new PhoneNumberPolicy(PhoneNumbers::util(), allowedCountries: ['ES'], settings: $settings);
         $policy->assertAllowed(PhoneNumbers::example('FR', 'mobile'));
 
         $settings->countries = null; // keeps the configuration
@@ -116,13 +115,6 @@ final class PhoneNumberPolicyTest extends TestCase
         $settings->countries = ['ES'];
         $this->expectException(PhoneNumberRefusedException::class);
         $policy->assertAllowed(PhoneNumbers::example('FR', 'mobile'));
-    }
-
-    public function testLibphonenumberIsRequired(): void
-    {
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('giggsey/libphonenumber-for-php-lite');
-        new PhoneNumberPolicy(utilClass: 'App\\Missing\\PhoneNumberUtil');
     }
 
     public function testCountryCodeValidation(): void

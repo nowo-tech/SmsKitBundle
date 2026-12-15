@@ -434,7 +434,10 @@ final class NowoSmsKitExtension extends Extension
         $provider = $phoneVerification['settings_provider'];
         $settings = is_string($provider) && $provider !== '' ? new Reference($provider) : null;
 
+        // libphonenumber's utility (read-only numbering-plan metadata) as a service: built once by the container.
+        $container->register($this->phoneNumberUtilClass, $this->phoneNumberUtilClass)->setFactory([$this->phoneNumberUtilClass, 'getInstance']);
         $container->setDefinition(PhoneNumberPolicy::class, (new Definition(PhoneNumberPolicy::class, [
+            new Reference($this->phoneNumberUtilClass),
             array_values($phoneVerification['refused_types']),
             array_values(array_map(strtoupper(...), $phoneVerification['allowed_countries'])),
             $settings,
@@ -533,13 +536,13 @@ final class NowoSmsKitExtension extends Extension
         /** @var array<string, array<string, mixed>> $config */
         $passwordReset     = $config['auth_kit']['password_reset'] ?? null;
         $phoneVerification = $config['auth_kit']['phone_verification'] ?? null;
-        $switches      = [
-            'http.allow_private_endpoints'    => $config['http']['allow_private_endpoints'] ?? null,
-            'http.require_https'              => $config['http']['require_https'] ?? null,
-            'http.resolve_dns'                => $config['http']['resolve_dns'] ?? null,
-            'test_action.enabled'             => $config['test_action']['enabled'] ?? null,
-            'auth_kit.password_reset.enabled' => is_array($passwordReset) ? ($passwordReset['enabled'] ?? null) : null,
-            'auth_kit.phone_verification.enabled' => is_array($phoneVerification) ? ($phoneVerification['enabled'] ?? null) : null,
+        $switches          = [
+            'http.allow_private_endpoints'             => $config['http']['allow_private_endpoints'] ?? null,
+            'http.require_https'                       => $config['http']['require_https'] ?? null,
+            'http.resolve_dns'                         => $config['http']['resolve_dns'] ?? null,
+            'test_action.enabled'                      => $config['test_action']['enabled'] ?? null,
+            'auth_kit.password_reset.enabled'          => is_array($passwordReset) ? ($passwordReset['enabled'] ?? null) : null,
+            'auth_kit.phone_verification.enabled'      => is_array($phoneVerification) ? ($phoneVerification['enabled'] ?? null) : null,
             'auth_kit.phone_verification.web_otp_line' => is_array($phoneVerification) ? ($phoneVerification['web_otp_line'] ?? null) : null,
         ];
         foreach ($switches as $path => $value) {

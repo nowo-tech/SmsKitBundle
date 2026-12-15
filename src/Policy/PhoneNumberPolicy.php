@@ -6,12 +6,10 @@ namespace Nowo\SmsKitBundle\Policy;
 
 use libphonenumber\NumberParseException;
 use libphonenumber\PhoneNumberUtil;
-use LogicException;
 use Nowo\SmsKitBundle\Exception\PhoneNumberRefusedException;
 use Nowo\SmsKitBundle\Phone\E164;
 
 use function array_map;
-use function class_exists;
 use function constant;
 use function defined;
 use function in_array;
@@ -45,22 +43,18 @@ final readonly class PhoneNumberPolicy
     public const DEFAULT_REFUSED_TYPES = ['premium_rate', 'shared_cost', 'uan', 'voicemail'];
 
     /**
+     * @param PhoneNumberUtil $util libphonenumber utility, a container service (its read-only numbering-plan metadata
+     *                              is loaded once; never fetched with getInstance() in request code)
      * @param list<string> $refusedTypes entries of {@see self::TYPES}
      * @param list<string> $allowedCountries ISO 3166-1 alpha-2 codes; [] = every country
      * @param PhoneNumberPolicySettingsProviderInterface|null $settings host values read per check (null fields keep the configuration)
-     * @param string $utilClass libphonenumber utility class (overridable in tests)
-     *
-     * @throws LogicException when libphonenumber is not installed
      */
     public function __construct(
+        private PhoneNumberUtil $util,
         private array $refusedTypes = self::DEFAULT_REFUSED_TYPES,
         private array $allowedCountries = [],
         private ?PhoneNumberPolicySettingsProviderInterface $settings = null,
-        string $utilClass = self::UTIL_CLASS,
     ) {
-        if (!class_exists($utilClass)) {
-            throw new LogicException('NowoSmsKitBundle: the phone number policy needs libphonenumber: composer require giggsey/libphonenumber-for-php-lite');
-        }
     }
 
     /**
@@ -73,7 +67,7 @@ final readonly class PhoneNumberPolicy
     public function assertAllowed(string $phone): void
     {
         $masked = E164::mask($phone);
-        $util   = PhoneNumberUtil::getInstance();
+        $util   = $this->util;
         try {
             if (!E164::isValid($phone)) {
                 throw new NumberParseException(NumberParseException::NOT_A_NUMBER, 'Not E.164.');

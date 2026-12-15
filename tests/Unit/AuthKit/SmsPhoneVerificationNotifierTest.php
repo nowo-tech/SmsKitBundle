@@ -40,7 +40,7 @@ final class SmsPhoneVerificationNotifierTest extends TestCase
 
     private RecordingLogger $logger;
 
-    private function status(string $provider = 'stub', bool $missing = false, bool $fails = false): SmsConfigStatusInterface
+    private function configStatus(string $provider = 'stub', bool $missing = false, bool $fails = false): SmsConfigStatusInterface
     {
         return new class($provider, $missing, $fails) implements SmsConfigStatusInterface {
             public function __construct(private readonly string $provider, private readonly bool $missing, private readonly bool $fails)
@@ -89,8 +89,8 @@ final class SmsPhoneVerificationNotifierTest extends TestCase
 
         return new SmsPhoneVerificationNotifier(
             new SyncSmsDelivery(new SafeSender($sender, $this->logger)),
-            $status ?? $this->status(),
-            $policy ?? new PhoneNumberPolicy(),
+            $status ?? $this->configStatus(),
+            $policy ?? new PhoneNumberPolicy(PhoneNumbers::util()),
             new DailySendCap(new ArrayAdapter(), $cap),
             $trans,
             $this->logger,
@@ -106,11 +106,11 @@ final class SmsPhoneVerificationNotifierTest extends TestCase
     public function testAvailability(): void
     {
         self::assertTrue($this->notifier()->isAvailable());
-        self::assertTrue($this->notifier($this->status('log'))->isAvailable());
-        self::assertFalse($this->notifier($this->status('null'))->isAvailable());
-        self::assertFalse($this->notifier($this->status(missing: true))->isAvailable());
+        self::assertTrue($this->notifier($this->configStatus('log'))->isAvailable());
+        self::assertFalse($this->notifier($this->configStatus('null'))->isAvailable());
+        self::assertFalse($this->notifier($this->configStatus(missing: true))->isAvailable());
 
-        $notifier = $this->notifier($this->status(fails: true));
+        $notifier = $this->notifier($this->configStatus(fails: true));
         self::assertFalse($notifier->isAvailable());
         self::assertSame(RuntimeException::class, $this->logger->records[0]['context']['exception_class']);
     }

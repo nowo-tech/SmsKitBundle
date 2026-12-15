@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Nowo\SmsKitBundle\Exception;
 
+use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
+
 /**
- * The phone number policy ({@see \Nowo\SmsKitBundle\Policy\PhoneNumberPolicy}, 2.1.0) refuses the number: not a valid
+ * The phone number policy ({@see PhoneNumberPolicy}, 2.1.0) refuses the number: not a valid
  * number of its country (short codes included), a refused number type (premium rate, shared cost, UAN, voicemail, …),
  * a country outside the allowed list, or the daily send cap is reached. The message holds the masked number only.
  */
