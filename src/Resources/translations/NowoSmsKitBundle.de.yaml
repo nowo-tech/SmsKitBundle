@@ -39,3 +39,6 @@ test_sms:
 auth_kit:
     password_reset:
         sms_body: 'Ihr Code zum Zurücksetzen des Passworts lautet %code%. Wenn Sie ihn nicht angefordert haben, ignorieren Sie diese Nachricht.'
+    phone_verification:
+        sms_body: 'Ihr Bestätigungscode lautet %code%. Er läuft in %minutes% Minuten ab. Geben Sie ihn niemals weiter.'
+        step_up_sms_body: 'Ihr Code zum Bestätigen einer Anmeldung auf einem anderen Gerät lautet %code%. Wenn Sie sich nicht anmelden wollten, ignorieren Sie diese Nachricht.'

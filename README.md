@@ -27,6 +27,7 @@ The provider and its configuration are resolved on every send and memoized for t
 - **Test command** — `php bin/console nowo:sms:send +15550100123 "Hello"` (`--from`, `--device-id`, `--client-message-id`).
 - **"Send a test SMS" action** — a POST button on the settings page: instance settings access checker for the `sms` area, CSRF (FormKit CSRF-only form), per-user rate limit, flash feedback with the recipient masked; the container refuses to compile without form CSRF.
 - **AuthKit adapter** — opt-in decorator of AuthKit's `PasswordResetNotifierInterface` that also sends the reset **code** by SMS to the phone stored on the account, after the response by default (or through Messenger), never breaking the reset flow.
+- **AuthKit phone verification notifier** (2.1) — opt-in SMS delivery of AuthKit's phone verification and QR sign-in step-up codes (AuthKit 2.12+), with a **number policy** against SMS pumping (valid numbers only; premium-rate, shared-cost, UAN and voicemail refused; allowed countries) and a **daily send cap** with an alert event.
 - **Translations** — `NowoSmsKitBundle` domain in en, es, fr, de, it, pt and nl.
 
 ## Installation
@@ -72,6 +73,7 @@ Open `/admin/settings/sections/sms`, pick a provider, enter its credentials and 
 - `nowo-tech/outbound-url-guard-bundle` **^1.3**, `nowo-tech/form-kit-bundle` **^2.17**, `nowo-tech/ui-kit-bundle` **^2.17.5**
 - `nowo-tech/instance-settings-bundle` **^1.3** (and therefore Doctrine ORM + `nowo-tech/doctrine-encrypt-bundle`) for the `sms` settings page and the send-test action — suggested since 2.0, install it for the default setup; without it the configuration comes from `nowo_sms_kit.default_provider` / `config_provider`
 - Optional: `nowo-tech/auth-kit-bundle` **^1.31 or ^2.0** for the password-reset SMS adapter
+- Optional: `nowo-tech/auth-kit-bundle` **^2.12** and `giggsey/libphonenumber-for-php-lite` for the phone verification notifier
 
 ## Configuration
 

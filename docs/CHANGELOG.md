@@ -47,6 +47,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **AuthKit phone verification notifier** (2.1.0, `nowo_sms_kit.auth_kit.phone_verification`, off by default):
+  `AuthKit\SmsPhoneVerificationNotifier` implements AuthKit 2.12's `PhoneVerificationNotifierInterface`, so AuthKit's
+  phone verification codes and QR sign-in SMS step-up codes are sent by SMS. Message from the translation domain in
+  the recipient locale (`auth_kit.phone_verification.sms_body` / `step_up_sms_body`), with the WebOTP / SMS Retriever
+  line `@<host> #<code>` (`web_otp_line`). Available only while an SMS provider is configured. Delivery `deferred`
+  (default), `messenger` or `sync`.
+- **Number policy against SMS pumping**: `Policy\PhoneNumberPolicy` refuses invalid numbers (short codes, unassigned
+  ranges) and the `refused_types` (premium rate, shared cost, UAN and voicemail by default; libphonenumber types), and
+  numbers outside `allowed_countries`.
+- **Daily send cap**: `Policy\DailySendCap` (`daily_cap`, per UTC day for the instance, exact under concurrency with
+  `symfony/lock`) and `Event\DailySendCapEvent` once per day at `daily_cap_alert_percent` (`threshold`) and at the cap
+  (`reached`).
+- `Policy\PhoneNumberPolicySettingsProviderInterface` (`settings_provider`): allowed countries and daily cap read per
+  send from the host (e.g. an instance setting).
+- Masked numbers in every log record; the code and the message body are never logged.
+- `giggsey/libphonenumber-for-php-lite` is suggested (required by the feature); `psr/cache`, `psr/clock` and
+  `psr/event-dispatcher` are required (interfaces only).
+
 ### Documentation
 
 - REQ-RUNTIME-004: CONFIGURATION.md lists every setting with its class and why it stays env-only. The DB-capable provider and credential settings are served through the existing `config_provider`; every other key is env-only.

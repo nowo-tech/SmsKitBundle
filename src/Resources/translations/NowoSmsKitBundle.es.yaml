@@ -39,3 +39,6 @@ test_sms:
 auth_kit:
     password_reset:
         sms_body: 'Tu código para restablecer la contraseña es %code%. Si no lo has pedido, ignora este mensaje.'
+    phone_verification:
+        sms_body: 'Tu código de verificación es %code%. Caduca en %minutes% minutos. No lo compartas nunca.'
+        step_up_sms_body: 'Tu código para aprobar un inicio de sesión en otro dispositivo es %code%. Si no has intentado iniciar sesión, ignora este mensaje.'

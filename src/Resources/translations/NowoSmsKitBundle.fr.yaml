@@ -39,3 +39,6 @@ test_sms:
 auth_kit:
     password_reset:
         sms_body: 'Votre code de réinitialisation du mot de passe est %code%. Si vous ne l''avez pas demandé, ignorez ce message.'
+    phone_verification:
+        sms_body: 'Votre code de vérification est %code%. Il expire dans %minutes% minutes. Ne le partagez jamais.'
+        step_up_sms_body: 'Votre code pour approuver une connexion sur un autre appareil est %code%. Si vous n''avez pas essayé de vous connecter, ignorez ce message.'

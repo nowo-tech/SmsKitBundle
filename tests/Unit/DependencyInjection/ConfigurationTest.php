@@ -41,6 +41,9 @@ final class ConfigurationTest extends TestCase
         self::assertTrue($config['providers']['log']['enabled']);
         self::assertSame(['enabled' => true, 'path' => '/admin/settings/sms/test', 'rate_limit' => ['limit' => 5, 'interval' => '15 minutes']], $config['test_action']);
         self::assertSame(['enabled' => false, 'phone_property' => 'phone', 'phone_resolver' => null, 'delivery' => 'deferred', 'messenger_failures' => 'log'], $config['auth_kit']['password_reset']);
+        self::assertFalse($config['auth_kit']['phone_verification']['enabled']);
+        self::assertSame(['premium_rate', 'shared_cost', 'uan', 'voicemail'], $config['auth_kit']['phone_verification']['refused_types']);
+        self::assertSame(0, $config['auth_kit']['phone_verification']['daily_cap']);
     }
 
     public function testAcceptsAnEnvPlaceholderAsDefaultProvider(): void
@@ -75,6 +78,10 @@ final class ConfigurationTest extends TestCase
         yield 'budget interval type' => [['destinations' => ['rate_limit' => ['per_destination' => ['interval' => 3]]]], 'rate_limit.per_destination.interval'];
         yield 'delivery' => [['auth_kit' => ['password_reset' => ['delivery' => 'later']]], 'delivery'];
         yield 'messenger_failures' => [['auth_kit' => ['password_reset' => ['messenger_failures' => 'retry']]], 'messenger_failures'];
+        yield 'phone verification refused type' => [['auth_kit' => ['phone_verification' => ['refused_types' => ['mobile']]]], 'phone_verification.refused_types'];
+        yield 'phone verification country' => [['auth_kit' => ['phone_verification' => ['allowed_countries' => ['ESP']]]], 'phone_verification.allowed_countries'];
+        yield 'phone verification daily cap' => [['auth_kit' => ['phone_verification' => ['daily_cap' => -1]]], 'daily_cap'];
+        yield 'phone verification alert percent' => [['auth_kit' => ['phone_verification' => ['daily_cap_alert_percent' => 0]]], 'daily_cap_alert_percent'];
     }
 
     /**

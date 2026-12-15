@@ -68,9 +68,19 @@ nowo_sms_kit:
             phone_resolver: null      # service id of a PhoneNumberResolverInterface
             delivery: deferred        # deferred (after the response) | messenger | sync
             messenger_failures: log   # delivery: messenger only — log (no retry) | rethrow (Messenger retry + failure transport)
+        phone_verification:           # 2.1.0 — AuthKit 2.12+ phone verification and QR sign-in SMS step-up codes
+            enabled: false            # alias AuthKit's PhoneVerificationNotifierInterface to SmsPhoneVerificationNotifier
+            delivery: deferred        # deferred (after the response) | messenger | sync
+            web_otp_line: true        # end the SMS with "@<host> #<code>" (WebOTP / SMS Retriever)
+            refused_types: [premium_rate, shared_cost, uan, voicemail]   # libphonenumber types refused
+            allowed_countries: []     # ISO 3166-1 alpha-2 codes, e.g. [ES, PT]; empty = every country
+            daily_cap: 0              # codes per UTC day for the instance; 0 = no cap
+            daily_cap_alert_percent: 80   # DailySendCapEvent (threshold) once per day at this percent of the cap
+            settings_provider: null   # service id of a PhoneNumberPolicySettingsProviderInterface (runtime countries / cap)
+            cache_pool: cache.app     # PSR-6 pool of the daily counter (shared by every host)
 ```
 
-Unknown keys are rejected. Security switches (`http.allow_private_endpoints`, `http.require_https`, `http.resolve_dns`, `test_action.enabled`, `auth_kit.password_reset.enabled`) must be literal booleans: `%env(bool:…)%` placeholders are refused because they would read as `true` while the container is built.
+Unknown keys are rejected. Security switches (`http.allow_private_endpoints`, `http.require_https`, `http.resolve_dns`, `test_action.enabled`, `auth_kit.password_reset.enabled`, `auth_kit.phone_verification.enabled`, `auth_kit.phone_verification.web_otp_line`) must be literal booleans: `%env(bool:…)%` placeholders are refused because they would read as `true` while the container is built.
 
 ## Provider and sender fallbacks
 
@@ -171,6 +181,15 @@ Refusals raise `DestinationNotAllowedException` (a `SmsSendException`). Budgets 
 | `password_reset.phone_resolver` | `null` | Service id of a `PhoneNumberResolverInterface` when the number lives elsewhere. |
 | `password_reset.delivery` | `deferred` | `deferred`: the code SMS is sent after the unit of work (`kernel.terminate`, the end of each handled Messenger message — `WorkerMessageHandledEvent` — or `console.terminate`; a failed Messenger message discards its SMS and the retry queues it again), so the reset response time does not depend on the provider. `messenger`: a `SendSmsMessage` is dispatched (needs `symfony/messenger`; route it to an async transport). `sync`: sent inside the request (timing signal; tests / authenticated flows only). |
 | `password_reset.messenger_failures` | `log` | `delivery: messenger` only. `log`: failures are logged and swallowed. `rethrow`: failures propagate so the Messenger retry strategy and failure transport apply. See [Messenger delivery](#messenger-delivery). |
+| `phone_verification.enabled` | `false` | 2.1.0: aliases AuthKit's `Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationNotifierInterface` (AuthKit 2.12+) to `SmsPhoneVerificationNotifier`: AuthKit's phone verification codes and QR sign-in SMS step-up codes go out by SMS. Requires `nowo-tech/auth-kit-bundle:^2.12` and `giggsey/libphonenumber-for-php-lite`. |
+| `phone_verification.delivery` | `deferred` | Same modes as `password_reset.delivery`. The number policy and the daily cap always run inside the request (a refusal is reported to AuthKit at once); only the provider call is deferred. With `messenger` the Messenger handler is shared with the password-reset adapter (its `messenger_failures` applies). |
+| `phone_verification.web_otp_line` | `true` | Appends the origin-bound line `@<host> #<code>` (WebOTP / SMS Retriever) when AuthKit gives the host, so browsers can offer the code (`autocomplete="one-time-code"`). |
+| `phone_verification.refused_types` | `[premium_rate, shared_cost, uan, voicemail]` | Number types refused (libphonenumber): `premium_rate`, `shared_cost`, `uan`, `voicemail`, `toll_free`, `pager`, `personal_number`, `voip`, `fixed_line`. Invalid numbers of their numbering plan (short codes, unassigned ranges) are always refused. |
+| `phone_verification.allowed_countries` | `[]` | ISO 3166-1 alpha-2 codes a number must belong to; empty = every country. `settings_provider` may override it per send. |
+| `phone_verification.daily_cap` | `0` | Codes sent per UTC day for the whole instance (0 = no cap). Over the cap, codes are refused until the next UTC day. `settings_provider` may override it per send. |
+| `phone_verification.daily_cap_alert_percent` | `80` | A `Nowo\SmsKitBundle\Event\DailySendCapEvent` (`kind: threshold`) is dispatched once per UTC day when the sends reach this percent of the cap, and one (`kind: reached`) when the cap is reached. |
+| `phone_verification.settings_provider` | `null` | Service id of a `Policy\PhoneNumberPolicySettingsProviderInterface` returning `PhoneNumberPolicySettings` (allowed countries, daily cap; a null field keeps the configuration), read on every send — e.g. an instance setting. |
+| `phone_verification.cache_pool` | `cache.app` | PSR-6 pool of the daily counter. With `symfony/lock` (a `lock.factory` service) the counter is exact under concurrency; without it, best effort. Use a shared pool and lock store on several hosts. |
 
 ### Messenger delivery
 
@@ -248,6 +267,9 @@ settings:
 auth_kit:
     password_reset:
         sms_body: 'Acme code: %code%'
+    phone_verification:
+        sms_body: 'Acme verification code: %code% (valid %minutes% min).'          # %code%, %minutes%
+        step_up_sms_body: 'Acme: approve the sign-in with %code%.'                 # QR sign-in step-up
 ```
 
 ## Profiles
@@ -264,6 +286,9 @@ Not applicable (REQ-CFG-001): there is one SMS configuration per instance; the r
 | `Nowo\SmsKitBundle\Settings\SmsConfigStatus` (public, 1.2) | required fields missing for the active provider (health / status pages) |
 | `nowo_sms_kit.send_test.rate_limiter` | rate limiter factory of the send-test action |
 | `nowo_sms_kit.test_action.enabled`, `nowo_sms_kit.test_action.path` | parameters |
+| `Nowo\SmsKitBundle\AuthKit\SmsPhoneVerificationNotifier` (2.1.0, `phone_verification.enabled`) | AuthKit's `PhoneVerificationNotifierInterface` (public alias) |
+| `Nowo\SmsKitBundle\Policy\PhoneNumberPolicy`, `Nowo\SmsKitBundle\Policy\DailySendCap` (public, 2.1.0) | number policy and daily cap (call them before your own code sends) |
+| `libphonenumber\PhoneNumberUtil` (2.1.0) | the libphonenumber utility as a container service (read-only metadata, built once) |
 
 Log records use the `sms` Monolog channel when MonologBundle is installed.
 
@@ -273,6 +298,7 @@ The container refuses to compile when:
 
 - `test_action.enabled` is true and form CSRF is unavailable or disabled (`framework.csrf_protection`, `framework.form.csrf_protection`);
 - `auth_kit.password_reset.enabled` is true without `nowo-tech/auth-kit-bundle`, or `delivery: messenger` without `symfony/messenger`;
+- `auth_kit.phone_verification.enabled` is true without `nowo-tech/auth-kit-bundle` 2.12+ or without libphonenumber (`giggsey/libphonenumber-for-php-lite`), or `delivery: messenger` without `symfony/messenger`;
 - a security switch is an environment placeholder;
 - 2.0: NowoInstanceSettingsBundle is not registered and neither `config_provider` nor `default_provider` is set (no provider source: SMS, AuthKit reset codes included, would be dropped silently). Set one of them (`default_provider: 'null'` keeps SMS disabled on purpose) or install `nowo-tech/instance-settings-bundle`;
 - two providers share a name, or a provider name is not lower snake case (at first use).
@@ -297,3 +323,6 @@ Two groups of keys exist. The provider choice, the sender and the provider crede
 | `destinations.rate_limit.per_destination`, `destinations.rate_limit.global` (`limit`, `interval`) | rate limit | no | Send budgets. |
 | `test_action.enabled`, `test_action.path`, `test_action.rate_limit.*` | security control / rate limit | no | Route existence, firewall prefix and test-send throttle. |
 | `auth_kit.password_reset.*` (`enabled`, `phone_property`, `phone_resolver`, `delivery`, `messenger_failures`) | compile-time wiring | no | Decides which services decorate AuthKit and how the code SMS is delivered. |
+| `auth_kit.phone_verification.enabled`, `delivery`, `web_otp_line`, `settings_provider`, `cache_pool` | compile-time wiring | no | Decides which services implement AuthKit's port and where the counter lives. |
+| `auth_kit.phone_verification.refused_types`, `daily_cap_alert_percent` | security control | no | SMS pumping / toll-fraud policy. |
+| `auth_kit.phone_verification.allowed_countries`, `daily_cap` | security control | yes, via `settings_provider` | Read per send from the host's `PhoneNumberPolicySettingsProviderInterface`; the configuration is the fallback. |

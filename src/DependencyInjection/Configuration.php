@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Nowo\SmsKitBundle\DependencyInjection;
 
 use Nowo\SmsKitBundle\Policy\DestinationPolicy;
+use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
 use Nowo\SmsKitBundle\Settings\SmsConfig;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 
 use function array_filter;
+use function implode;
 use function is_array;
 use function is_string;
 use function preg_match;
@@ -288,6 +290,71 @@ final class Configuration implements ConfigurationInterface
                             ->defaultValue('log')
                         ->end()
                     ->end()
+                ->end()
+                ->append($this->phoneVerificationNode())
+            ->end();
+
+        return $node;
+    }
+
+    private function phoneVerificationNode(): ArrayNodeDefinition
+    {
+        $node = (new TreeBuilder('phone_verification'))->getRootNode();
+        $node
+            ->info('2.1.0: SMS notifier of AuthKit\'s phone verification and QR sign-in SMS step-up (AuthKit 2.12+), with a number policy and a daily send cap against SMS pumping. Needs giggsey/libphonenumber-for-php-lite.')
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->booleanNode('enabled')
+                    ->info('Alias AuthKit\'s PhoneVerificationNotifierInterface to the SMS notifier.')
+                    ->defaultFalse()
+                ->end()
+                ->enumNode('delivery')
+                    ->info('When the code SMS is sent: deferred (after the response, kernel.terminate), messenger (SendSmsMessage) or sync (inside the request). The number policy and the daily cap always run inside the request.')
+                    ->values(['deferred', 'messenger', 'sync'])
+                    ->defaultValue('deferred')
+                ->end()
+                ->booleanNode('web_otp_line')
+                    ->info('End the SMS with the WebOTP / SMS Retriever line "@<host> #<code>" (browsers then offer the code).')
+                    ->defaultTrue()
+                ->end()
+                ->arrayNode('refused_types')
+                    ->info('Number types refused (libphonenumber): ' . implode(', ', PhoneNumberPolicy::TYPES) . '. Invalid numbers (short codes, unassigned ranges) are always refused.')
+                    ->scalarPrototype()
+                        ->validate()
+                            ->ifNotInArray(PhoneNumberPolicy::TYPES)
+                            ->thenInvalid('nowo_sms_kit.auth_kit.phone_verification.refused_types entries must be one of ' . implode(', ', PhoneNumberPolicy::TYPES) . ', got %s.')
+                        ->end()
+                    ->end()
+                    ->defaultValue(PhoneNumberPolicy::DEFAULT_REFUSED_TYPES)
+                ->end()
+                ->arrayNode('allowed_countries')
+                    ->info('ISO 3166-1 alpha-2 codes (e.g. ["ES", "PT"]) a number must belong to. Empty = every country. A settings_provider may override it at runtime.')
+                    ->scalarPrototype()
+                        ->validate()
+                            ->ifTrue(static fn (mixed $v): bool => !PhoneNumberPolicy::isCountryCode($v))
+                            ->thenInvalid('nowo_sms_kit.auth_kit.phone_verification.allowed_countries entries must be ISO 3166-1 alpha-2 codes, got %s.')
+                        ->end()
+                    ->end()
+                    ->defaultValue([])
+                ->end()
+                ->integerNode('daily_cap')
+                    ->info('Codes sent per UTC day for the whole instance (0 = no cap). A settings_provider may override it at runtime.')
+                    ->defaultValue(0)
+                    ->min(0)->max(10000000)
+                ->end()
+                ->integerNode('daily_cap_alert_percent')
+                    ->info('Percent of the daily cap at which a DailySendCapEvent (threshold) is dispatched once per day.')
+                    ->defaultValue(80)
+                    ->min(1)->max(100)
+                ->end()
+                ->scalarNode('settings_provider')
+                    ->info('Service id of a Policy\\PhoneNumberPolicySettingsProviderInterface giving allowed_countries / daily_cap at runtime (e.g. instance settings).')
+                    ->defaultNull()
+                ->end()
+                ->scalarNode('cache_pool')
+                    ->info('PSR-6 pool of the daily cap counter (shared by every host of the instance).')
+                    ->defaultValue('cache.app')
+                    ->cannotBeEmpty()
                 ->end()
             ->end();
 

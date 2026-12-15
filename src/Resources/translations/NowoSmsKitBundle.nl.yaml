@@ -39,3 +39,6 @@ test_sms:
 auth_kit:
     password_reset:
         sms_body: 'Je code om je wachtwoord opnieuw in te stellen is %code%. Heb je deze niet aangevraagd, negeer dan dit bericht.'
+    phone_verification:
+        sms_body: 'Je verificatiecode is %code%. Hij verloopt over %minutes% minuten. Deel hem nooit.'
+        step_up_sms_body: 'Je code om een aanmelding op een ander apparaat goed te keuren is %code%. Heb je niet geprobeerd je aan te melden, negeer dan dit bericht.'

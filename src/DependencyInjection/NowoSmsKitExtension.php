@@ -6,6 +6,7 @@ namespace Nowo\SmsKitBundle\DependencyInjection;
 
 use LogicException;
 use Nowo\AuthKitBundle\PasswordReset\PasswordResetNotifierInterface;
+use Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationNotifierInterface;
 use Nowo\FormKitBundle\Form\CsrfOnlyFormFactory;
 use Nowo\InstanceSettingsBundle\Event\SettingsChangedEvent;
 use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
@@ -15,6 +16,7 @@ use Nowo\OutboundUrlGuardBundle\Guard\OutboundUrlGuard;
 use Nowo\SmsKitBundle\AuthKit\PhoneNumberResolverInterface;
 use Nowo\SmsKitBundle\AuthKit\PropertyPhoneNumberResolver;
 use Nowo\SmsKitBundle\AuthKit\SmsPasswordResetNotifier;
+use Nowo\SmsKitBundle\AuthKit\SmsPhoneVerificationNotifier;
 use Nowo\SmsKitBundle\Command\SendSmsCommand;
 use Nowo\SmsKitBundle\Controller\SendTestSmsController;
 use Nowo\SmsKitBundle\Delivery\DeferredSmsDelivery;
@@ -26,7 +28,9 @@ use Nowo\SmsKitBundle\Delivery\SyncSmsDelivery;
 use Nowo\SmsKitBundle\Http\HttpPolicy;
 use Nowo\SmsKitBundle\Http\ProviderHttpClient;
 use Nowo\SmsKitBundle\NowoSmsKitBundle;
+use Nowo\SmsKitBundle\Policy\DailySendCap;
 use Nowo\SmsKitBundle\Policy\DestinationPolicy;
+use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
 use Nowo\SmsKitBundle\Provider\LogSmsProvider;
 use Nowo\SmsKitBundle\Provider\NullSmsProvider;
 use Nowo\SmsKitBundle\Provider\SmsBridgeProvider;
@@ -56,12 +60,15 @@ use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 
 use function array_key_exists;
+use function array_map;
 use function array_values;
+use function class_exists;
 use function interface_exists;
 use function is_array;
 use function is_bool;
 use function is_string;
 use function sprintf;
+use function strtoupper;
 
 /**
  * Loads `nowo_sms_kit`: providers and their registry, the guarded HTTP client, the configuration resolver, the sender,
@@ -83,10 +90,14 @@ final class NowoSmsKitExtension extends Extension
     /**
      * @param string $authKitNotifierInterface AuthKit notifier interface the adapter decorates (overridable in tests)
      * @param string $messageBusInterface Messenger bus interface required by `delivery: messenger` (overridable in tests)
+     * @param string $phoneVerificationNotifierInterface AuthKit 2.12 phone verification port (overridable in tests)
+     * @param string $phoneNumberUtilClass libphonenumber utility class required by the phone verification notifier (overridable in tests)
      */
     public function __construct(
         private readonly string $authKitNotifierInterface = PasswordResetNotifierInterface::class,
         private readonly string $messageBusInterface = MessageBusInterface::class,
+        private readonly string $phoneVerificationNotifierInterface = PhoneVerificationNotifierInterface::class,
+        private readonly string $phoneNumberUtilClass = PhoneNumberPolicy::UTIL_CLASS,
     ) {
     }
 
@@ -109,7 +120,7 @@ final class NowoSmsKitExtension extends Extension
         $config = $this->processConfiguration(new Configuration(), $configs);
         $this->assertLiteralBooleans($config);
 
-        /* @var array{default_provider: string, sender: string|null, config_provider: string|null, http: array{timeout: float, max_duration: float, allow_private_endpoints: bool, resolve_dns: bool, require_https: bool, max_response_bytes: int}, destinations: array{allowed_country_codes: list<string>, denied_prefixes: list<string>, rate_limit: array{per_destination: array{enabled: bool, limit: int, interval: string}, global: array{enabled: bool, limit: int, interval: string}}}, providers: array{log: array{enabled: bool}, twilio: array{enabled: bool, api_base_url: string, account_sid: string|null, auth_token: string|null, messaging_service_sid: string|null}, sms_bridge: array{enabled: bool, base_url: string|null, api_mode: string, account_sid: string|null, auth_token: string|null, device_id: string|null}}, test_action: array{enabled: bool, path: string, rate_limit: array{limit: int, interval: string}}, auth_kit: array{password_reset: array{enabled: bool, phone_property: string, phone_resolver: string|null, delivery: string, messenger_failures: string}}} $config */
+        /* @var array{default_provider: string, sender: string|null, config_provider: string|null, http: array{timeout: float, max_duration: float, allow_private_endpoints: bool, resolve_dns: bool, require_https: bool, max_response_bytes: int}, destinations: array{allowed_country_codes: list<string>, denied_prefixes: list<string>, rate_limit: array{per_destination: array{enabled: bool, limit: int, interval: string}, global: array{enabled: bool, limit: int, interval: string}}}, providers: array{log: array{enabled: bool}, twilio: array{enabled: bool, api_base_url: string, account_sid: string|null, auth_token: string|null, messaging_service_sid: string|null}, sms_bridge: array{enabled: bool, base_url: string|null, api_mode: string, account_sid: string|null, auth_token: string|null, device_id: string|null}}, test_action: array{enabled: bool, path: string, rate_limit: array{limit: int, interval: string}}, auth_kit: array{password_reset: array{enabled: bool, phone_property: string, phone_resolver: string|null, delivery: string, messenger_failures: string}, phone_verification: array{enabled: bool, delivery: string, web_otp_line: bool, refused_types: list<string>, allowed_countries: list<string>, daily_cap: int, daily_cap_alert_percent: int, settings_provider: string|null, cache_pool: string}}} $config */
         $settings = $this->hasInstanceSettings($container);
         $this->assertProviderSource($configs, $config['config_provider'], $settings);
         $testAction = $config['test_action'];
@@ -127,6 +138,7 @@ final class NowoSmsKitExtension extends Extension
         $this->registerSender($container, $config['default_provider'], $config['sender'], $config['providers'], $testAction['enabled'], $config['config_provider'], $settings);
         $this->registerTestAction($container, $testAction);
         $this->registerAuthKit($container, $config['auth_kit']['password_reset']);
+        $this->registerPhoneVerification($container, $config['auth_kit']['phone_verification']);
     }
 
     /**
@@ -390,26 +402,104 @@ final class NowoSmsKitExtension extends Extension
         $resolver = $passwordReset['phone_resolver'];
         $container->setAlias(PhoneNumberResolverInterface::class, is_string($resolver) && $resolver !== '' ? $resolver : PropertyPhoneNumberResolver::class);
 
-        $container->setDefinition(SafeSender::class, (new Definition(SafeSender::class, [
-            new Reference(SmsSenderInterface::class),
-            new Reference('logger'),
-        ]))->addTag('monolog.logger', ['channel' => 'sms']));
+        $delivery = $this->registerDelivery($container, $passwordReset['delivery'], $passwordReset['messenger_failures'], 'password_reset');
 
-        $delivery = match ($passwordReset['delivery']) {
+        $container->setDefinition(SmsPasswordResetNotifier::class, (new Definition(SmsPasswordResetNotifier::class, [
+            new Reference('.inner'),
+            new Reference($delivery),
+            new Reference(PhoneNumberResolverInterface::class),
+            new Reference('translator', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+        ]))->setDecoratedService($this->authKitNotifierInterface));
+    }
+
+    /**
+     * 2.1.0: the AuthKit phone verification notifier, its number policy and its daily send cap. Registered after the
+     * password-reset adapter, so a Messenger handler it already registered (with its `messenger_failures`) is kept.
+     *
+     * @param array{enabled: bool, delivery: string, web_otp_line: bool, refused_types: list<string>, allowed_countries: list<string>, daily_cap: int, daily_cap_alert_percent: int, settings_provider: string|null, cache_pool: string} $phoneVerification
+     */
+    private function registerPhoneVerification(ContainerBuilder $container, array $phoneVerification): void
+    {
+        if (!$phoneVerification['enabled']) {
+            return;
+        }
+        if (!interface_exists($this->phoneVerificationNotifierInterface)) {
+            throw new LogicException('NowoSmsKitBundle: nowo_sms_kit.auth_kit.phone_verification.enabled requires nowo-tech/auth-kit-bundle 2.12 or later (composer require "nowo-tech/auth-kit-bundle:^2.12").');
+        }
+        if (!class_exists($this->phoneNumberUtilClass)) {
+            throw new LogicException('NowoSmsKitBundle: nowo_sms_kit.auth_kit.phone_verification.enabled requires libphonenumber (composer require giggsey/libphonenumber-for-php-lite).');
+        }
+
+        $provider = $phoneVerification['settings_provider'];
+        $settings = is_string($provider) && $provider !== '' ? new Reference($provider) : null;
+
+        // libphonenumber's utility (read-only numbering-plan metadata) as a service: built once by the container.
+        $container->register($this->phoneNumberUtilClass, $this->phoneNumberUtilClass)->setFactory([$this->phoneNumberUtilClass, 'getInstance']);
+        $container->setDefinition(PhoneNumberPolicy::class, (new Definition(PhoneNumberPolicy::class, [
+            new Reference($this->phoneNumberUtilClass),
+            array_values($phoneVerification['refused_types']),
+            array_values(array_map(strtoupper(...), $phoneVerification['allowed_countries'])),
+            $settings,
+        ]))->setPublic(true));
+        $container->setDefinition(DailySendCap::class, (new Definition(DailySendCap::class, [
+            new Reference($phoneVerification['cache_pool']),
+            $phoneVerification['daily_cap'],
+            $phoneVerification['daily_cap_alert_percent'],
+            $settings,
+            new Reference('event_dispatcher', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference('lock.factory', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference('clock', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+        ]))->setPublic(true));
+
+        $delivery = $this->registerDelivery($container, $phoneVerification['delivery'], 'log', 'phone_verification');
+
+        $container->setDefinition(SmsPhoneVerificationNotifier::class, (new Definition(SmsPhoneVerificationNotifier::class, [
+            new Reference($delivery),
+            new Reference(SmsConfigStatusInterface::class),
+            new Reference(PhoneNumberPolicy::class),
+            new Reference(DailySendCap::class),
+            new Reference('translator', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            $phoneVerification['web_otp_line'],
+        ]))->addTag('monolog.logger', ['channel' => 'sms']));
+        $container->setAlias($this->phoneVerificationNotifierInterface, SmsPhoneVerificationNotifier::class)->setPublic(true);
+    }
+
+    /**
+     * Registers the failure-safe sender and one delivery (shared by the AuthKit adapters) and returns its service id.
+     *
+     * @param string $mode deferred, messenger or sync
+     * @param string $messengerFailures log or rethrow (messenger only; the first adapter that registers the handler wins)
+     * @param string $feature configuration key named in errors
+     */
+    private function registerDelivery(ContainerBuilder $container, string $mode, string $messengerFailures, string $feature): string
+    {
+        if (!$container->hasDefinition(SafeSender::class)) {
+            $container->setDefinition(SafeSender::class, (new Definition(SafeSender::class, [
+                new Reference(SmsSenderInterface::class),
+                new Reference('logger'),
+            ]))->addTag('monolog.logger', ['channel' => 'sms']));
+        }
+
+        $delivery = match ($mode) {
             'sync'      => SyncSmsDelivery::class,
             'messenger' => MessengerSmsDelivery::class,
             default     => DeferredSmsDelivery::class,
         };
+        if ($container->hasDefinition($delivery)) {
+            return $delivery;
+        }
         if ($delivery === MessengerSmsDelivery::class) {
             if (!interface_exists($this->messageBusInterface)) {
-                throw new LogicException('NowoSmsKitBundle: nowo_sms_kit.auth_kit.password_reset.delivery: messenger requires symfony/messenger.');
+                throw new LogicException('NowoSmsKitBundle: nowo_sms_kit.auth_kit.' . $feature . '.delivery: messenger requires symfony/messenger.');
             }
             $container->setDefinition(MessengerSmsDelivery::class, (new Definition(MessengerSmsDelivery::class, [
                 new Reference('messenger.default_bus'),
                 new Reference('logger'),
             ]))->addTag('monolog.logger', ['channel' => 'sms']));
             $handlerArguments = [new Reference(SafeSender::class)];
-            if ($passwordReset['messenger_failures'] === 'rethrow') {
+            if ($messengerFailures === 'rethrow') {
                 $handlerArguments[] = new Reference(SmsSenderInterface::class);
             }
             $container->setDefinition(SendSmsMessageHandler::class, (new Definition(SendSmsMessageHandler::class, $handlerArguments))
@@ -432,13 +522,7 @@ final class NowoSmsKitExtension extends Extension
                 ->addTag('kernel.event_listener', ['event' => DeferredSmsDelivery::WORKER_MESSAGE_FAILED, 'method' => 'discard']));
         }
 
-        $container->setDefinition(SmsPasswordResetNotifier::class, (new Definition(SmsPasswordResetNotifier::class, [
-            new Reference('.inner'),
-            new Reference($delivery),
-            new Reference(PhoneNumberResolverInterface::class),
-            new Reference('translator', ContainerInterface::NULL_ON_INVALID_REFERENCE),
-            new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
-        ]))->setDecoratedService($this->authKitNotifierInterface));
+        return $delivery;
     }
 
     /**
@@ -450,13 +534,16 @@ final class NowoSmsKitExtension extends Extension
     private function assertLiteralBooleans(array $config): void
     {
         /** @var array<string, array<string, mixed>> $config */
-        $passwordReset = $config['auth_kit']['password_reset'] ?? null;
-        $switches      = [
-            'http.allow_private_endpoints'    => $config['http']['allow_private_endpoints'] ?? null,
-            'http.require_https'              => $config['http']['require_https'] ?? null,
-            'http.resolve_dns'                => $config['http']['resolve_dns'] ?? null,
-            'test_action.enabled'             => $config['test_action']['enabled'] ?? null,
-            'auth_kit.password_reset.enabled' => is_array($passwordReset) ? ($passwordReset['enabled'] ?? null) : null,
+        $passwordReset     = $config['auth_kit']['password_reset'] ?? null;
+        $phoneVerification = $config['auth_kit']['phone_verification'] ?? null;
+        $switches          = [
+            'http.allow_private_endpoints'             => $config['http']['allow_private_endpoints'] ?? null,
+            'http.require_https'                       => $config['http']['require_https'] ?? null,
+            'http.resolve_dns'                         => $config['http']['resolve_dns'] ?? null,
+            'test_action.enabled'                      => $config['test_action']['enabled'] ?? null,
+            'auth_kit.password_reset.enabled'          => is_array($passwordReset) ? ($passwordReset['enabled'] ?? null) : null,
+            'auth_kit.phone_verification.enabled'      => is_array($phoneVerification) ? ($phoneVerification['enabled'] ?? null) : null,
+            'auth_kit.phone_verification.web_otp_line' => is_array($phoneVerification) ? ($phoneVerification['web_otp_line'] ?? null) : null,
         ];
         foreach ($switches as $path => $value) {
             if (!is_bool($value)) {

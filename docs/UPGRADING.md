@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 2.1.0](#to-210)
 - [To 2.0.2](#to-202)
 - [To 2.0.1](#to-201)
 - [To 2.0.0](#to-200)
@@ -21,6 +22,33 @@
   - [Breaking changes](#breaking-changes)
 
 ## Unreleased
+
+## To 2.1.0
+
+From **2.0.2**:
+
+```bash
+composer update nowo-tech/sms-kit-bundle
+```
+
+Nothing changes until you enable the new AuthKit phone verification notifier (needs `nowo-tech/auth-kit-bundle`
+2.12 or later and libphonenumber):
+
+```bash
+composer require "nowo-tech/auth-kit-bundle:^2.12" giggsey/libphonenumber-for-php-lite
+```
+
+```yaml
+nowo_sms_kit:
+    auth_kit:
+        phone_verification:
+            enabled: true
+            allowed_countries: [ES]   # recommended: only the countries you serve
+            daily_cap: 1000           # recommended: a cost guard against SMS pumping
+```
+
+Install `symfony/lock` (a `lock.factory` service) so the daily cap is exact under concurrency. See
+[USAGE.md](USAGE.md#authkit-phone-verification-notifier).
 
 ## To 2.0.2
 

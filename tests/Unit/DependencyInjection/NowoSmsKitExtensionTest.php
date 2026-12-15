@@ -6,6 +6,7 @@ namespace Nowo\SmsKitBundle\Tests\Unit\DependencyInjection;
 
 use LogicException;
 use Nowo\AuthKitBundle\PasswordReset\PasswordResetNotifierInterface;
+use Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationNotifierInterface;
 use Nowo\InstanceSettingsBundle\DependencyInjection\NowoInstanceSettingsExtension;
 use Nowo\InstanceSettingsBundle\Event\SettingsChangedEvent;
 use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
@@ -13,6 +14,7 @@ use Nowo\InstanceSettingsBundle\Settings\InstanceSettingsInterface;
 use Nowo\SmsKitBundle\AuthKit\PhoneNumberResolverInterface;
 use Nowo\SmsKitBundle\AuthKit\PropertyPhoneNumberResolver;
 use Nowo\SmsKitBundle\AuthKit\SmsPasswordResetNotifier;
+use Nowo\SmsKitBundle\AuthKit\SmsPhoneVerificationNotifier;
 use Nowo\SmsKitBundle\Command\SendSmsCommand;
 use Nowo\SmsKitBundle\Controller\SendTestSmsController;
 use Nowo\SmsKitBundle\Delivery\DeferredSmsDelivery;
@@ -23,7 +25,9 @@ use Nowo\SmsKitBundle\Delivery\SyncSmsDelivery;
 use Nowo\SmsKitBundle\DependencyInjection\NowoSmsKitExtension;
 use Nowo\SmsKitBundle\Http\HttpPolicy;
 use Nowo\SmsKitBundle\NowoSmsKitBundle;
+use Nowo\SmsKitBundle\Policy\DailySendCap;
 use Nowo\SmsKitBundle\Policy\DestinationPolicy;
+use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
 use Nowo\SmsKitBundle\Provider\LogSmsProvider;
 use Nowo\SmsKitBundle\Provider\NullSmsProvider;
 use Nowo\SmsKitBundle\Provider\SmsBridgeProvider;
@@ -40,6 +44,7 @@ use Nowo\SmsKitBundle\Settings\SmsConfigStatusInterface;
 use Nowo\SmsKitBundle\Settings\SmsFallbacks;
 use Nowo\SmsKitBundle\Settings\SmsSettingsSection;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
@@ -248,5 +253,79 @@ final class NowoSmsKitExtensionTest extends TestCase
         self::assertSame('nowo_sms_kit.destinations.per_destination_limiter', (string) $arguments[2]);
         self::assertSame('nowo_sms_kit.destinations.global_limiter', (string) $arguments[3]);
         self::assertSame(3, $container->getDefinition('nowo_sms_kit.destinations.per_destination_limiter')->getArgument(0)['limit']);
+    }
+
+    public function testPhoneVerificationNotifierIsOptIn(): void
+    {
+        $container = self::load();
+        self::assertFalse($container->hasDefinition(SmsPhoneVerificationNotifier::class));
+        self::assertFalse($container->hasAlias(PhoneVerificationNotifierInterface::class));
+    }
+
+    public function testPhoneVerificationNotifierIsAliasedToTheAuthKitPort(): void
+    {
+        $container = self::load(['auth_kit' => ['phone_verification' => [
+            'enabled'                 => true,
+            'allowed_countries'       => ['es', 'PT'],
+            'refused_types'           => ['premium_rate', 'toll_free'],
+            'daily_cap'               => 500,
+            'daily_cap_alert_percent' => 90,
+            'settings_provider'       => 'app.sms_policy_settings',
+            'web_otp_line'            => false,
+        ]]]);
+
+        self::assertSame(SmsPhoneVerificationNotifier::class, (string) $container->getAlias(PhoneVerificationNotifierInterface::class));
+        $notifier = $container->getDefinition(SmsPhoneVerificationNotifier::class);
+        self::assertSame(DeferredSmsDelivery::class, (string) $notifier->getArgument(0));
+        self::assertSame(SmsConfigStatusInterface::class, (string) $notifier->getArgument(1));
+        self::assertFalse($notifier->getArgument(6));
+
+        $policy = $container->getDefinition(PhoneNumberPolicy::class)->getArguments();
+        self::assertSame(PhoneNumberPolicy::UTIL_CLASS, (string) $policy[0]);
+        self::assertSame(['getInstance'], [$container->getDefinition(PhoneNumberPolicy::UTIL_CLASS)->getFactory()[1] ?? null]);
+        self::assertSame(['premium_rate', 'toll_free'], $policy[1]);
+        self::assertSame(['ES', 'PT'], $policy[2]);
+        self::assertSame('app.sms_policy_settings', (string) $policy[3]);
+
+        $cap = $container->getDefinition(DailySendCap::class)->getArguments();
+        self::assertSame('cache.app', (string) $cap[0]);
+        self::assertSame([500, 90], [$cap[1], $cap[2]]);
+        self::assertSame('lock.factory', (string) $cap[5]);
+    }
+
+    public function testPhoneVerificationReusesThePasswordResetDelivery(): void
+    {
+        $container = self::load(['auth_kit' => [
+            'password_reset'     => ['enabled' => true, 'delivery' => 'messenger', 'messenger_failures' => 'rethrow'],
+            'phone_verification' => ['enabled' => true, 'delivery' => 'messenger'],
+        ]]);
+
+        self::assertSame(MessengerSmsDelivery::class, (string) $container->getDefinition(SmsPhoneVerificationNotifier::class)->getArgument(0));
+        self::assertCount(2, $container->getDefinition(SendSmsMessageHandler::class)->getArguments(), 'the password-reset handler (rethrow) is kept');
+
+        $sync = self::load(['auth_kit' => ['phone_verification' => ['enabled' => true, 'delivery' => 'sync']]]);
+        self::assertSame(SyncSmsDelivery::class, (string) $sync->getDefinition(SmsPhoneVerificationNotifier::class)->getArgument(0));
+        self::assertNull($sync->getDefinition(PhoneNumberPolicy::class)->getArgument(3));
+    }
+
+    public function testPhoneVerificationNeedsAuthKitTwoTwelve(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('nowo-tech/auth-kit-bundle 2.12');
+        self::load(['auth_kit' => ['phone_verification' => ['enabled' => true]]], new NowoSmsKitExtension(phoneVerificationNotifierInterface: 'App\\Missing\\PhoneVerificationNotifierInterface'));
+    }
+
+    public function testPhoneVerificationNeedsLibphonenumber(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('giggsey/libphonenumber-for-php-lite');
+        self::load(['auth_kit' => ['phone_verification' => ['enabled' => true]]], new NowoSmsKitExtension(phoneNumberUtilClass: 'App\\Missing\\PhoneNumberUtil'));
+    }
+
+    public function testPhoneVerificationSwitchesMustBeLiteralBooleans(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('auth_kit.phone_verification.enabled');
+        self::load(['auth_kit' => ['phone_verification' => ['enabled' => '%env(bool:SMS_PHONE_VERIFICATION)%']]]);
     }
 }
