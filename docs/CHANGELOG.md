@@ -47,6 +47,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- REQ-RUNTIME-004: CONFIGURATION.md lists every setting with its class and why it stays env-only. The DB-capable provider and credential settings are served through the existing `config_provider`; every other key is env-only.
+
 ## [2.0.2] - 2026-12-13
 
 ### Changed

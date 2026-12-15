@@ -16,6 +16,7 @@
 - [Profiles](#profiles)
 - [Container parameters and services](#container-parameters-and-services)
 - [Fail-closed checks](#fail-closed-checks)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
 
 ## Full reference
 
@@ -275,3 +276,24 @@ The container refuses to compile when:
 - a security switch is an environment placeholder;
 - 2.0: NowoInstanceSettingsBundle is not registered and neither `config_provider` nor `default_provider` is set (no provider source: SMS, AuthKit reset codes included, would be dropped silently). Set one of them (`default_provider: 'null'` keeps SMS disabled on purpose) or install `nowo-tech/instance-settings-bundle`;
 - two providers share a name, or a provider name is not lower snake case (at first use).
+
+## Runtime settings (REQ-RUNTIME-004)
+
+Two groups of keys exist. The provider choice, the sender and the provider credentials are DB-capable and already have their port: `config_provider` (`Settings\SmsConfigProviderInterface`, read on every send). Its default implementation reads the `sms` Instance Settings section (see [The sms settings section](#the-sms-settings-section)) over the bundle configuration; `FallbackSmsConfigProvider` reads the configuration only; a host can point `config_provider` at its own store (secret manager, per-tenant table). The configuration values of that group (`default_provider`, `sender`, `providers.twilio.*`, `providers.sms_bridge.*`) are only fallbacks used while the provider stores nothing. Everything else is env-only: resource limits, outbound API settings and security controls are fixed at container build.
+
+| Key | Class | DB-capable | Why env-only / how it is served |
+| --- | --- | --- | --- |
+| `default_provider`, `sender` | business value | yes, via `config_provider` | Fallback of the `sms.provider` / `sms.sender` settings. |
+| `providers.twilio.account_sid`, `messaging_service_sid` | credential id | yes, via `config_provider` | Fallback of the `sms.twilio_*` settings. |
+| `providers.twilio.auth_token` | secret | yes, via `config_provider` | Stored sealed (secret field) in the `sms` section; the configuration value is the fallback. |
+| `providers.sms_bridge.base_url`, `api_mode`, `account_sid`, `device_id` | credential / endpoint | yes, via `config_provider` | Fallback of the `sms.bridge_*` settings. The endpoint passes the outbound URL guard (`http.*`) on every call. |
+| `providers.sms_bridge.auth_token` | secret | yes, via `config_provider` | Stored sealed in the `sms` section. |
+| `config_provider` | compile-time wiring | no | Service id fixed at container build. |
+| `providers.log.enabled`, `providers.twilio.enabled`, `providers.sms_bridge.enabled` | compile-time wiring | no | Decides which provider services exist. |
+| `providers.twilio.api_base_url` | outbound API | no | Base URL of the Twilio API; not a setting (it stays in the configuration). |
+| `http.timeout`, `http.max_duration`, `http.max_response_bytes` | resource limit | no | Timeouts and response cap of provider calls; a stored value could stall every send. |
+| `http.allow_private_endpoints`, `http.resolve_dns`, `http.require_https` | security control | no | Outbound URL policy (SSRF, DNS rebinding, credentials in clear). |
+| `destinations.allowed_country_codes`, `destinations.denied_prefixes` | security control | no | SMS pumping / toll-fraud policy. |
+| `destinations.rate_limit.per_destination`, `destinations.rate_limit.global` (`limit`, `interval`) | rate limit | no | Send budgets. |
+| `test_action.enabled`, `test_action.path`, `test_action.rate_limit.*` | security control / rate limit | no | Route existence, firewall prefix and test-send throttle. |
+| `auth_kit.password_reset.*` (`enabled`, `phone_property`, `phone_resolver`, `delivery`, `messenger_failures`) | compile-time wiring | no | Decides which services decorate AuthKit and how the code SMS is delivered. |
