@@ -39,3 +39,6 @@ test_sms:
 auth_kit:
     password_reset:
         sms_body: 'O seu código para redefinir a palavra-passe é %code%. Se não o pediu, ignore esta mensagem.'
+    phone_verification:
+        sms_body: 'O seu código de verificação é %code%. Expira dentro de %minutes% minutos. Nunca o partilhe.'
+        step_up_sms_body: 'O seu código para aprovar um início de sessão noutro dispositivo é %code%. Se não tentou iniciar sessão, ignore esta mensagem.'

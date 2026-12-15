@@ -39,3 +39,6 @@ test_sms:
 auth_kit:
     password_reset:
         sms_body: 'Your password reset code is %code%. If you did not ask for it, ignore this message.'
+    phone_verification:
+        sms_body: 'Your verification code is %code%. It expires in %minutes% minutes. Never share it.'
+        step_up_sms_body: 'Your code to approve a sign-in on another device is %code%. If you did not try to sign in, ignore this message.'

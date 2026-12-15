@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nowo\SmsKitBundle\Tests\Support;
+
+use libphonenumber\PhoneNumberFormat;
+use libphonenumber\PhoneNumberUtil;
+use RuntimeException;
+
+use function constant;
+use function sprintf;
+use function strtoupper;
+
+/**
+ * libphonenumber's own example numbers (the numbering-plan metadata), so the policy tests carry no realistic number.
+ */
+final class PhoneNumbers
+{
+    /**
+     * E.164 example number of a region and a type (PhoneNumberType name, lower case).
+     */
+    public static function example(string $region, string $type): string
+    {
+        $util   = PhoneNumberUtil::getInstance();
+        $number = $util->getExampleNumberForType($region, constant('libphonenumber\\PhoneNumberType::' . strtoupper($type)));
+        if ($number === null) {
+            throw new RuntimeException(sprintf('No %s example number for %s.', $type, $region));
+        }
+
+        return $util->format($number, PhoneNumberFormat::E164);
+    }
+
+    /**
+     * The first example number of a type in any region (types such as voicemail exist in a few plans only).
+     */
+    public static function anyExample(string $type): string
+    {
+        $util = PhoneNumberUtil::getInstance();
+        foreach ($util->getSupportedRegions() as $region) {
+            $number = $util->getExampleNumberForType($region, constant('libphonenumber\\PhoneNumberType::' . strtoupper($type)));
+            if ($number !== null) {
+                return $util->format($number, PhoneNumberFormat::E164);
+            }
+        }
+
+        throw new RuntimeException(sprintf('No %s example number.', $type)); // @codeCoverageIgnore
+    }
+}
