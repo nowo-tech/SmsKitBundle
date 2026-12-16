@@ -259,16 +259,29 @@ nowo_sms_kit:
 number stored on the account (never request input) and the code; the notifier:
 
 1. reports itself unavailable while no SMS provider (other than `null`) is configured with its required settings —
-   AuthKit then hides the verification page (404) and refuses QR approvals that need an SMS code;
+   AuthKit then hides the verification page (404) and refuses QR approvals that need an SMS code. The `log`
+   provider counts as configured but delivers nothing (it logs the body length only): development only;
 2. checks the number with `Policy\PhoneNumberPolicy`: valid for its numbering plan (short codes and unassigned ranges
    refused), not of a refused type (premium rate, shared cost, UAN and voicemail by default), inside
-   `allowed_countries`;
+   `allowed_countries`; the code goes to the canonical E.164 form of the number (`+4407911123456` is sent to
+   `+447911123456`);
 3. counts the send against `Policy\DailySendCap` (exact under concurrency with `symfony/lock`);
 4. builds `auth_kit.phone_verification.sms_body` (or `step_up_sms_body` for a QR sign-in step-up) in the recipient
    locale, adds the WebOTP / SMS Retriever line `@<host> #<code>` and hands it to the delivery.
 
 A refusal (policy or cap) is thrown as AuthKit's `PhoneVerificationDeliveryException`: AuthKit shows a generic error
 and drops the code. Logs carry the masked number (`+34*******12`) and the purpose only, never the code nor the body.
+
+SmsKit also becomes AuthKit's `PhoneNumberCanonicalizerInterface` (`AuthKit\LibPhoneNumberCanonicalizer`), so AuthKit
+keys its per-number send limit and its code binding on the canonical number: trunk-prefix spellings of one handset
+share one limit.
+
+**Set a country list or a daily cap.** SMS pumping (International Revenue Share Fraud) uses valid mobile ranges in
+high-cost countries: the type filter does not stop it, and AuthKit's per-account, per-number and per-IP limits scale
+with the number of accounts an attacker registers. `allowed_countries` (only the countries you serve) and `daily_cap`
+(a cost ceiling) are the guards. Both are off by default (kept for compatibility): while neither is in force (from
+the configuration or the `settings_provider`), every code sent logs a `warning` ("sent without an anti-pumping
+limit"). The SMS `destinations.rate_limit.global` budget is a further, provider-wide guard.
 
 To change the countries or the cap at runtime (an instance setting), implement the port and name it:
 

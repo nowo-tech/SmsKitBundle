@@ -185,8 +185,8 @@ Refusals raise `DestinationNotAllowedException` (a `SmsSendException`). Budgets 
 | `phone_verification.delivery` | `deferred` | Same modes as `password_reset.delivery`. The number policy and the daily cap always run inside the request (a refusal is reported to AuthKit at once); only the provider call is deferred. With `messenger` the Messenger handler is shared with the password-reset adapter (its `messenger_failures` applies). |
 | `phone_verification.web_otp_line` | `true` | Appends the origin-bound line `@<host> #<code>` (WebOTP / SMS Retriever) when AuthKit gives the host, so browsers can offer the code (`autocomplete="one-time-code"`). |
 | `phone_verification.refused_types` | `[premium_rate, shared_cost, uan, voicemail]` | Number types refused (libphonenumber): `premium_rate`, `shared_cost`, `uan`, `voicemail`, `toll_free`, `pager`, `personal_number`, `voip`, `fixed_line`. Invalid numbers of their numbering plan (short codes, unassigned ranges) are always refused. |
-| `phone_verification.allowed_countries` | `[]` | ISO 3166-1 alpha-2 codes a number must belong to; empty = every country. `settings_provider` may override it per send. |
-| `phone_verification.daily_cap` | `0` | Codes sent per UTC day for the whole instance (0 = no cap). Over the cap, codes are refused until the next UTC day. `settings_provider` may override it per send. |
+| `phone_verification.allowed_countries` | `[]` | ISO 3166-1 alpha-2 codes a number must belong to; empty = every country. `settings_provider` may override it per send. Recommended: only the countries you serve (SMS pumping uses valid mobile numbers in high-cost countries). While neither this list nor `daily_cap` is in force, every code sent logs a `warning`. |
+| `phone_verification.daily_cap` | `0` | Codes sent per UTC day for the whole instance (0 = no cap). Over the cap, codes are refused until the next UTC day. `settings_provider` may override it per send. Recommended: a cost ceiling above your normal daily volume. |
 | `phone_verification.daily_cap_alert_percent` | `80` | A `Nowo\SmsKitBundle\Event\DailySendCapEvent` (`kind: threshold`) is dispatched once per UTC day when the sends reach this percent of the cap, and one (`kind: reached`) when the cap is reached. |
 | `phone_verification.settings_provider` | `null` | Service id of a `Policy\PhoneNumberPolicySettingsProviderInterface` returning `PhoneNumberPolicySettings` (allowed countries, daily cap; a null field keeps the configuration), read on every send — e.g. an instance setting. |
 | `phone_verification.cache_pool` | `cache.app` | PSR-6 pool of the daily counter. With `symfony/lock` (a `lock.factory` service) the counter is exact under concurrency; without it, best effort. Use a shared pool and lock store on several hosts. |
@@ -287,6 +287,7 @@ Not applicable (REQ-CFG-001): there is one SMS configuration per instance; the r
 | `nowo_sms_kit.send_test.rate_limiter` | rate limiter factory of the send-test action |
 | `nowo_sms_kit.test_action.enabled`, `nowo_sms_kit.test_action.path` | parameters |
 | `Nowo\SmsKitBundle\AuthKit\SmsPhoneVerificationNotifier` (2.1.0, `phone_verification.enabled`) | AuthKit's `PhoneVerificationNotifierInterface` (public alias) |
+| `Nowo\SmsKitBundle\AuthKit\LibPhoneNumberCanonicalizer` (2.1.0, `phone_verification.enabled`) | AuthKit's `PhoneNumberCanonicalizerInterface` (public alias): canonical E.164 numbers for AuthKit's limits and code binding |
 | `Nowo\SmsKitBundle\Policy\PhoneNumberPolicy`, `Nowo\SmsKitBundle\Policy\DailySendCap` (public, 2.1.0) | number policy and daily cap (call them before your own code sends) |
 | `libphonenumber\PhoneNumberUtil` (2.1.0) | the libphonenumber utility as a container service (read-only metadata, built once) |
 

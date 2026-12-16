@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Nowo\SmsKitBundle\Policy;
 
 use libphonenumber\NumberParseException;
+use libphonenumber\PhoneNumber;
+use libphonenumber\PhoneNumberFormat;
 use libphonenumber\PhoneNumberUtil;
 use Nowo\SmsKitBundle\Exception\PhoneNumberRefusedException;
 use Nowo\SmsKitBundle\Phone\E164;
 
 use function array_map;
+use function array_values;
 use function constant;
 use function defined;
 use function in_array;
@@ -27,6 +30,9 @@ use function strtoupper;
  * - its type must not be refused (`refused_types`; default premium rate, shared cost, UAN and voicemail);
  * - its country must be allowed (`allowed_countries`, ISO 3166-1 alpha-2; empty = every country), from the
  *   configuration or a host {@see PhoneNumberPolicySettingsProviderInterface}.
+ *
+ * The number is checked, sent and counted in its canonical E.164 form ({@see self::canonical()}): spellings that reach
+ * the same handset (a trunk `0` kept after the country code, such as `+4407911123456`) are one number.
  *
  * Needs `giggsey/libphonenumber-for-php-lite` (or the full `giggsey/libphonenumber-for-php`). Stateless (worker safe);
  * the daily send cap is {@see DailySendCap}.
@@ -58,22 +64,42 @@ final readonly class PhoneNumberPolicy
     }
 
     /**
+     * The canonical E.164 form of a number (libphonenumber), or null when it is not an E.164 number.
+     *
+     * @param string $phone E.164 number (whitespace allowed)
+     */
+    public function canonical(string $phone): ?string
+    {
+        $number = $this->parse($phone);
+
+        return $number instanceof PhoneNumber ? $this->util->format($number, PhoneNumberFormat::E164) : null;
+    }
+
+    /**
+     * The allowed countries in force (the host settings, else the configuration); [] = every country.
+     *
+     * @return list<string>
+     */
+    public function allowedCountries(): array
+    {
+        return array_values(array_map(strtoupper(...), $this->settings?->settings()->allowedCountries ?? $this->allowedCountries));
+    }
+
+    /**
      * Refuses a number outside the policy.
      *
      * @param string $phone E.164 number
      *
      * @throws PhoneNumberRefusedException when the number is invalid, of a refused type or from a country not allowed
+     *
+     * @return string the canonical E.164 number (send to and count this one)
      */
-    public function assertAllowed(string $phone): void
+    public function assertAllowed(string $phone): string
     {
         $masked = E164::mask($phone);
         $util   = $this->util;
-        try {
-            if (!E164::isValid($phone)) {
-                throw new NumberParseException(NumberParseException::NOT_A_NUMBER, 'Not E.164.');
-            }
-            $number = $util->parse(E164::normalize($phone));
-        } catch (NumberParseException) {
+        $number = $this->parse($phone);
+        if (!$number instanceof PhoneNumber) {
             throw new PhoneNumberRefusedException(PhoneNumberRefusedException::REASON_INVALID, sprintf('Number %s cannot be parsed.', $masked));
         }
         if (!$util->isValidNumber($number)) {
@@ -88,13 +114,23 @@ final readonly class PhoneNumberPolicy
             }
         }
 
-        $allowed = $this->settings?->settings()->allowedCountries ?? $this->allowedCountries;
-        if ($allowed === []) {
-            return;
-        }
-        $region = (string) $util->getRegionCodeForNumber($number);
-        if (!in_array($region, array_map(strtoupper(...), $allowed), true)) {
+        $allowed = $this->allowedCountries();
+        if ($allowed !== [] && !in_array((string) $util->getRegionCodeForNumber($number), $allowed, true)) {
             throw new PhoneNumberRefusedException(PhoneNumberRefusedException::REASON_COUNTRY, sprintf('Number %s is outside the allowed countries.', $masked));
+        }
+
+        return $util->format($number, PhoneNumberFormat::E164);
+    }
+
+    private function parse(string $phone): ?PhoneNumber
+    {
+        if (!E164::isValid($phone)) {
+            return null;
+        }
+        try {
+            return $this->util->parse(E164::normalize($phone));
+        } catch (NumberParseException) {
+            return null;
         }
     }
 

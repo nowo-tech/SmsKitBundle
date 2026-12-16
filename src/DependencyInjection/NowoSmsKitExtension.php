@@ -6,6 +6,7 @@ namespace Nowo\SmsKitBundle\DependencyInjection;
 
 use LogicException;
 use Nowo\AuthKitBundle\PasswordReset\PasswordResetNotifierInterface;
+use Nowo\AuthKitBundle\PhoneVerification\PhoneNumberCanonicalizerInterface;
 use Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationNotifierInterface;
 use Nowo\FormKitBundle\Form\CsrfOnlyFormFactory;
 use Nowo\InstanceSettingsBundle\Event\SettingsChangedEvent;
@@ -13,6 +14,7 @@ use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
 use Nowo\InstanceSettingsBundle\Security\InstanceSettingsAccessCheckerInterface;
 use Nowo\InstanceSettingsBundle\Settings\InstanceSettingsInterface;
 use Nowo\OutboundUrlGuardBundle\Guard\OutboundUrlGuard;
+use Nowo\SmsKitBundle\AuthKit\LibPhoneNumberCanonicalizer;
 use Nowo\SmsKitBundle\AuthKit\PhoneNumberResolverInterface;
 use Nowo\SmsKitBundle\AuthKit\PropertyPhoneNumberResolver;
 use Nowo\SmsKitBundle\AuthKit\SmsPasswordResetNotifier;
@@ -92,12 +94,14 @@ final class NowoSmsKitExtension extends Extension
      * @param string $messageBusInterface Messenger bus interface required by `delivery: messenger` (overridable in tests)
      * @param string $phoneVerificationNotifierInterface AuthKit 2.12 phone verification port (overridable in tests)
      * @param string $phoneNumberUtilClass libphonenumber utility class required by the phone verification notifier (overridable in tests)
+     * @param string $phoneNumberCanonicalizerInterface AuthKit 2.12 number canonicalizer port (overridable in tests)
      */
     public function __construct(
         private readonly string $authKitNotifierInterface = PasswordResetNotifierInterface::class,
         private readonly string $messageBusInterface = MessageBusInterface::class,
         private readonly string $phoneVerificationNotifierInterface = PhoneVerificationNotifierInterface::class,
         private readonly string $phoneNumberUtilClass = PhoneNumberPolicy::UTIL_CLASS,
+        private readonly string $phoneNumberCanonicalizerInterface = PhoneNumberCanonicalizerInterface::class,
     ) {
     }
 
@@ -464,6 +468,9 @@ final class NowoSmsKitExtension extends Extension
             $phoneVerification['web_otp_line'],
         ]))->addTag('monolog.logger', ['channel' => 'sms']));
         $container->setAlias($this->phoneVerificationNotifierInterface, SmsPhoneVerificationNotifier::class)->setPublic(true);
+        // AuthKit keys its per-number limit and its code binding on the canonical number (audit ZKN-L-6).
+        $container->setDefinition(LibPhoneNumberCanonicalizer::class, new Definition(LibPhoneNumberCanonicalizer::class, [new Reference(PhoneNumberPolicy::class)]));
+        $container->setAlias($this->phoneNumberCanonicalizerInterface, LibPhoneNumberCanonicalizer::class)->setPublic(true);
     }
 
     /**
