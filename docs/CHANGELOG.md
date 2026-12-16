@@ -63,6 +63,10 @@ All notable changes to this project are documented here. The format follows
   (`reached`).
 - `Policy\PhoneNumberPolicySettingsProviderInterface` (`settings_provider`): allowed countries and daily cap read per
   send from the host (e.g. an instance setting).
+- **Explicit canonicalizer wiring** (ZKN-v-4): `DependencyInjection\Compiler\PhoneNumberCanonicalizerPass` binds the
+  `$canonicalizer` argument of AuthKit's `PhoneVerificationRecorder` and `PhoneVerificationManager` to
+  `AuthKit\LibPhoneNumberCanonicalizer` by service id; a kernel test boots SmsKit and AuthKit together and asserts it.
+  AuthKit is required in development as `^2.12`.
 - **Canonical numbers**: codes are sent to and counted as the canonical E.164 number (libphonenumber), and
   `AuthKit\LibPhoneNumberCanonicalizer` becomes AuthKit's `PhoneNumberCanonicalizerInterface`, so trunk-prefix
   spellings (`+4407911123456`) share AuthKit's per-number limit.

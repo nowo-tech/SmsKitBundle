@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nowo\SmsKitBundle;
 
 use Nowo\SmsKitBundle\DependencyInjection\Compiler\OutboundUrlGuardPass;
+use Nowo\SmsKitBundle\DependencyInjection\Compiler\PhoneNumberCanonicalizerPass;
 use Nowo\SmsKitBundle\DependencyInjection\Compiler\TestActionPass;
 use Nowo\SmsKitBundle\DependencyInjection\NowoSmsKitExtension;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -28,13 +29,14 @@ final class NowoSmsKitBundle extends Bundle
     public const PROVIDER_TAG = 'nowo_sms_kit.provider';
 
     /**
-     * Registers the outbound URL guard fallback and the fail-closed CSRF guard of the send-test admin action.
+     * Registers the outbound URL guard fallback and the fail-closed CSRF guard of the send-test admin action, and the explicit canonicalizer binding of AuthKit.
      */
     public function build(ContainerBuilder $container): void
     {
         parent::build($container);
         $container->addCompilerPass(new OutboundUrlGuardPass());
         $container->addCompilerPass(new TestActionPass());
+        $container->addCompilerPass(new PhoneNumberCanonicalizerPass());
     }
 
     /**

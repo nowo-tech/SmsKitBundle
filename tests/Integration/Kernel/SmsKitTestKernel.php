@@ -6,6 +6,7 @@ namespace Nowo\SmsKitBundle\Tests\Integration\Kernel;
 
 use Closure;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
+use Nowo\AuthKitBundle\NowoAuthKitBundle;
 use Nowo\DoctrineEncryptBundle\NowoDoctrineEncryptBundle;
 use Nowo\FormKitBundle\NowoFormKitBundle;
 use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
@@ -38,12 +39,14 @@ final class SmsKitTestKernel extends Kernel
      * @param Closure(RoutingConfigurator): void $routes routes
      * @param list<string> $without bundle short names to leave out (outbound_url_guard; instance_settings; doctrine =
      *                              DoctrineBundle and DoctrineEncrypt, i.e. no ORM)
+     * @param bool $withAuthKit also register NowoAuthKitBundle (AuthKit 2.12 integration tests)
      */
     public function __construct(
         private readonly string $id,
         private readonly Closure $services,
         private readonly Closure $routes,
         private readonly array $without = [],
+        private readonly bool $withAuthKit = false,
     ) {
         parent::__construct('test', false);
     }
@@ -65,6 +68,9 @@ final class SmsKitTestKernel extends Kernel
         }
         if (!in_array('outbound_url_guard', $this->without, true)) {
             yield new NowoOutboundUrlGuardBundle();
+        }
+        if ($this->withAuthKit) {
+            yield new NowoAuthKitBundle();
         }
         yield new NowoSmsKitBundle();
     }
