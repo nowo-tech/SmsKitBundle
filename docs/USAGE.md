@@ -259,7 +259,8 @@ nowo_sms_kit:
 number stored on the account (never request input) and the code; the notifier:
 
 1. reports itself unavailable while no SMS provider (other than `null`) is configured with its required settings —
-   AuthKit then hides the verification page (404) and refuses QR approvals that need an SMS code;
+   AuthKit then hides the verification page (404) and refuses QR approvals that need an SMS code. The `log`
+   provider counts as configured but delivers nothing (it logs the body length only): development only;
 2. checks the number with `Policy\PhoneNumberPolicy`: valid for its numbering plan (short codes and unassigned ranges
    refused), not of a refused type (premium rate, shared cost, UAN and voicemail by default), inside
    `allowed_countries`; the code goes to the canonical E.164 form of the number (`+4407911123456` is sent to

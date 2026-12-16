@@ -57,11 +57,6 @@ final readonly class DailySendCap
     }
 
     /**
-     * Counts one send, or refuses it when the cap of the day is reached.
-     *
-     * @throws PhoneNumberRefusedException when the cap is reached (reason `daily_cap`)
-     */
-    /**
      * The cap in force (the host settings, else the configuration); 0 = no cap.
      */
     public function cap(): int
@@ -69,6 +64,11 @@ final readonly class DailySendCap
         return max(0, $this->settings?->settings()->dailyCap ?? $this->cap);
     }
 
+    /**
+     * Counts one send, or refuses it when the cap of the day is reached.
+     *
+     * @throws PhoneNumberRefusedException when the cap is reached (reason `daily_cap`)
+     */
     public function consume(): void
     {
         $cap = $this->cap();
