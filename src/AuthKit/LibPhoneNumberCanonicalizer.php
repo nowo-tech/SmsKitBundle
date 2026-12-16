@@ -14,11 +14,17 @@ use Nowo\SmsKitBundle\Policy\PhoneNumberPolicy;
  */
 final readonly class LibPhoneNumberCanonicalizer implements PhoneNumberCanonicalizerInterface
 {
+    /**
+     * @param PhoneNumberPolicy $policy the number policy that parses numbers with libphonenumber
+     */
     public function __construct(
         private PhoneNumberPolicy $policy,
     ) {
     }
 
+    /**
+     * The canonical E.164 form of the number (libphonenumber), or null when it is not an E.164 number.
+     */
     public function canonical(string $number): ?string
     {
         return $this->policy->canonical($number);
