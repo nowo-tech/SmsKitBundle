@@ -274,7 +274,8 @@ and drops the code. Logs carry the masked number (`+34*******12`) and the purpos
 
 SmsKit also becomes AuthKit's `PhoneNumberCanonicalizerInterface` (`AuthKit\LibPhoneNumberCanonicalizer`), so AuthKit
 keys its per-number send limit and its code binding on the canonical number: trunk-prefix spellings of one handset
-share one limit.
+share one limit. Numbers are canonicalized to E.164 before they are stored, counted or sent to; the canonicalizer is
+bound to AuthKit's phone verification services by service id.
 
 **Set a country list or a daily cap.** SMS pumping (International Revenue Share Fraud) uses valid mobile ranges in
 high-cost countries: the type filter does not stop it, and AuthKit's per-account, per-number and per-IP limits scale

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nowo\SmsKitBundle\Tests\Unit;
 
 use Nowo\SmsKitBundle\DependencyInjection\Compiler\OutboundUrlGuardPass;
+use Nowo\SmsKitBundle\DependencyInjection\Compiler\PhoneNumberCanonicalizerPass;
 use Nowo\SmsKitBundle\DependencyInjection\Compiler\TestActionPass;
 use Nowo\SmsKitBundle\DependencyInjection\NowoSmsKitExtension;
 use Nowo\SmsKitBundle\NowoSmsKitBundle;
@@ -28,5 +29,6 @@ final class NowoSmsKitBundleTest extends TestCase
         $classes = array_map(static fn (object $pass): string => $pass::class, $container->getCompilerPassConfig()->getBeforeOptimizationPasses());
         self::assertContains(OutboundUrlGuardPass::class, $classes);
         self::assertContains(TestActionPass::class, $classes);
+        self::assertContains(PhoneNumberCanonicalizerPass::class, $classes);
     }
 }

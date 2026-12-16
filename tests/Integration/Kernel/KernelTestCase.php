@@ -45,8 +45,9 @@ abstract class KernelTestCase extends TestCase
      * @param list<string> $without bundles to leave out
      * @param array<string, string> $parameters container parameters
      * @param Closure(ContainerConfigurator): void|null $extra extra container configuration
+     * @param bool $withAuthKit also register NowoAuthKitBundle
      */
-    protected function bootKernel(array $config = [], array $settingsConfig = [], ?Closure $routes = null, array $without = [], array $parameters = [], ?Closure $extra = null): SmsKitTestKernel
+    protected function bootKernel(array $config = [], array $settingsConfig = [], ?Closure $routes = null, array $without = [], array $parameters = [], ?Closure $extra = null, bool $withAuthKit = false): SmsKitTestKernel
     {
         $id     = (string) preg_replace('/\W+/', '_', static::class . '_' . $this->name() . '_' . count($this->kernels));
         $kernel = new SmsKitTestKernel(
@@ -69,6 +70,7 @@ abstract class KernelTestCase extends TestCase
                 $routes->import('.', 'nowo_sms_kit');
             },
             $without,
+            $withAuthKit,
         );
         $this->kernels[] = $kernel;
         $kernel->boot();

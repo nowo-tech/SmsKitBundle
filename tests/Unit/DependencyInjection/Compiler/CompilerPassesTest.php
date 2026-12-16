@@ -7,12 +7,15 @@ namespace Nowo\SmsKitBundle\Tests\Unit\DependencyInjection\Compiler;
 use LogicException;
 use Nowo\InstanceSettingsBundle\Security\InstanceSettingsAccessCheckerInterface;
 use Nowo\OutboundUrlGuardBundle\Guard\OutboundUrlGuard;
+use Nowo\SmsKitBundle\AuthKit\LibPhoneNumberCanonicalizer;
 use Nowo\SmsKitBundle\Controller\SendTestSmsController;
 use Nowo\SmsKitBundle\DependencyInjection\Compiler\OutboundUrlGuardPass;
+use Nowo\SmsKitBundle\DependencyInjection\Compiler\PhoneNumberCanonicalizerPass;
 use Nowo\SmsKitBundle\DependencyInjection\Compiler\TestActionPass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 
 final class CompilerPassesTest extends TestCase
 {
@@ -67,5 +70,29 @@ final class CompilerPassesTest extends TestCase
         $container->setDefinition(OutboundUrlGuard::class, $existing);
         (new OutboundUrlGuardPass())->process($container);
         self::assertSame($existing, $container->getDefinition(OutboundUrlGuard::class));
+    }
+
+    public function testCanonicalizerIsBoundExplicitlyOnTheAuthKitServices(): void
+    {
+        $recorder = 'Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationRecorder';
+        $manager  = 'Nowo\AuthKitBundle\PhoneVerification\PhoneVerificationManager';
+
+        // Without SmsKit's canonicalizer (phone_verification disabled) AuthKit's definitions stay untouched.
+        $container = new ContainerBuilder();
+        $container->setDefinition($recorder, new Definition('stdClass'));
+        (new PhoneNumberCanonicalizerPass())->process($container);
+        self::assertSame([], $container->getDefinition($recorder)->getArguments());
+
+        // With it, only the AuthKit services that exist get the argument (the manager is absent here).
+        $container->setDefinition(LibPhoneNumberCanonicalizer::class, new Definition(LibPhoneNumberCanonicalizer::class));
+        (new PhoneNumberCanonicalizerPass())->process($container);
+        $argument = $container->getDefinition($recorder)->getArgument('$canonicalizer');
+        self::assertInstanceOf(Reference::class, $argument);
+        self::assertSame(LibPhoneNumberCanonicalizer::class, (string) $argument);
+        self::assertFalse($container->hasDefinition($manager));
+
+        $container->setDefinition($manager, new Definition('stdClass'));
+        (new PhoneNumberCanonicalizerPass())->process($container);
+        self::assertSame(LibPhoneNumberCanonicalizer::class, (string) $container->getDefinition($manager)->getArgument('$canonicalizer'));
     }
 }
