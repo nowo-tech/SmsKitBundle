@@ -1,6 +1,6 @@
 # Code inventory — 001-baseline
 
-**Last audited**: 2026-11-16
+**Last audited**: 2026-12-17
 **Scope**: every production file under `src/` (`find src -type f | wc -l`). Tests, demo and generated caches are out of scope.
 
 ## Bundle and dependency injection
@@ -75,12 +75,21 @@
 | `src/AuthKit/SmsPasswordResetNotifier.php` | AuthKit | FR-AUTH-001 |
 | `src/AuthKit/PhoneNumberResolverInterface.php` | AuthKit | FR-AUTH-002 |
 | `src/AuthKit/PropertyPhoneNumberResolver.php` | AuthKit | FR-AUTH-002 |
+| `src/AuthKit/SmsPhoneVerificationNotifier.php` | AuthKit | FR-AUTH-003 |
+| `src/AuthKit/LibPhoneNumberCanonicalizer.php` | AuthKit | FR-AUTH-004 |
+| `src/DependencyInjection/Compiler/PhoneNumberCanonicalizerPass.php` | AuthKit | FR-AUTH-004 |
 
 ## Destination policy and deliveries
 
 | Source path | Spec section | Requirement IDs |
 | --- | --- | --- |
 | `src/Policy/DestinationPolicy.php` | Destination policy | FR-POL-001 |
+| `src/Policy/PhoneNumberPolicy.php` | Destination policy | FR-POL-002 |
+| `src/Policy/PhoneNumberPolicySettings.php` | Destination policy | FR-POL-002 |
+| `src/Policy/PhoneNumberPolicySettingsProviderInterface.php` | Destination policy | FR-POL-002 |
+| `src/Policy/DailySendCap.php` | Destination policy | FR-POL-003 |
+| `src/Event/DailySendCapEvent.php` | Destination policy | FR-POL-003 |
+| `src/Exception/PhoneNumberRefusedException.php` | Destination policy | FR-POL-002, FR-POL-003 |
 | `src/Delivery/SmsDeliveryInterface.php` | Deliveries | FR-DEL-001 |
 | `src/Delivery/SafeSender.php` | Deliveries | FR-DEL-001 |
 | `src/Delivery/SyncSmsDelivery.php` | Deliveries | FR-DEL-002 |
@@ -111,7 +120,7 @@
 | HTTP and redaction | 6 |
 | Settings | 8 |
 | HTTP action and CLI | 3 |
-| AuthKit adapter | 3 |
-| Destination policy and deliveries | 8 |
+| AuthKit adapter | 6 |
+| Destination policy and deliveries | 14 |
 | Translations | 7 |
-| **Total production sources** | **53 / 53** (`find src -type f \| wc -l` = 53) |
+| **Total production sources** | **62 / 62** (`find src -type f \| wc -l` = 62) |

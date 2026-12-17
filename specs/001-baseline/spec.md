@@ -105,6 +105,8 @@ and the reset flow continues.
 ### Destination policy
 
 - **FR-POL-001** — `DestinationPolicy`: default denied premium / satellite / international-network prefixes, optional `allowed_country_codes`, optional per-destination and global budgets; applied to every send (`DestinationNotAllowedException`).
+- **FR-POL-002** — `PhoneNumberPolicy` (2.1.0): number valid for its numbering plan, type not in `refused_types`, country in `allowed_countries` (empty = all) from configuration or a host `PhoneNumberPolicySettingsProviderInterface` / `PhoneNumberPolicySettings` read per send; checked, sent and counted in canonical E.164; a refusal throws `PhoneNumberRefusedException` (masked number only).
+- **FR-POL-003** — `DailySendCap` (2.1.0): at most `daily_cap` codes per UTC day (0 = no cap) in a PSR-6 pool, read-increment-write under `symfony/lock` when available; `DailySendCapEvent` (`THRESHOLD`, `REACHED`) dispatched once per UTC day and kind, counts only.
 
 ### Deliveries (AuthKit)
 
@@ -131,6 +133,8 @@ and the reset flow continues.
 
 - **FR-AUTH-001** — `SmsPasswordResetNotifier` decorates AuthKit's notifier; code to the stored phone through the configured delivery (deferred by default); every \Throwable logged without the code.
 - **FR-AUTH-002** — `PhoneNumberResolverInterface` / `PropertyPhoneNumberResolver` (getter, method or public property, E.164 only).
+- **FR-AUTH-003** — `SmsPhoneVerificationNotifier` (2.1.0) implements AuthKit's `PhoneVerificationNotifierInterface` (phone verification and QR sign-in `sms_code` step-up): the number passes `PhoneNumberPolicy` and `DailySendCap` before the code leaves the request; a refusal becomes AuthKit's `PhoneVerificationDeliveryException`; text from the `NowoSmsKitBundle` domain in the recipient's locale plus the WebOTP origin-bound line; logs carry the masked number and purpose only, never the code.
+- **FR-AUTH-004** — `LibPhoneNumberCanonicalizer` implements AuthKit's number canonicalizer port on libphonenumber and `PhoneNumberCanonicalizerPass` binds AuthKit's phone verification services to it by service id, so the per-number limit and code binding use the canonical E.164 number SmsKit sends to.
 
 ### i18n
 
@@ -147,7 +151,7 @@ and the reset flow continues.
 
 - **SC-001** — PHPUnit green on PHP 8.2–8.5 × Symfony 7.4 / 8.1; statement and element coverage of `src/` 100%, no exclusions.
 - **SC-002** — PHPStan level 8 with the FrankenPHP classic + worker rulesets, Igor, Rector dry-run, PHP-CS-Fixer clean.
-- **SC-003** — The code inventory maps **53/53** production files under `src/` (46 PHP, 7 translation catalogues).
+- **SC-003** — The code inventory maps **62/62** production files under `src/` (55 PHP, 7 translation catalogues).
 - **SC-004** — Demo boots (HTTP 200) and the Playwright e2e sends a test SMS through the log provider.
 - **SC-005** — No log record, flash or exception produced by the bundle contains a full phone number, a body or a credential (tests assert it on the sender, the log provider, the HTTP client and the action).
 
